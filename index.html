@@ -33,6 +33,7 @@ button{cursor:pointer}
 
 /* header */
 header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:none}
+.ver{font-size:10px;color:var(--muted);opacity:.75;margin-top:2px;font-variant-numeric:tabular-nums;letter-spacing:.2px}
 .clock{font-size:34px;font-weight:600;letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1}
 .date{color:var(--muted);font-size:13px}
 .spacer{flex:1}
@@ -393,6 +394,7 @@ main{flex:1;min-height:0;position:relative}
     <div>
       <div class="clock" id="clock">--:--</div>
       <div class="date" id="date"></div>
+      <div class="ver" id="verTop" title="Dashboard version. It changes with every update."></div>
     </div>
     <div class="spacer"></div>
     <form class="voice-bar" id="voiceForm" autocomplete="off">
@@ -540,7 +542,8 @@ main{flex:1;min-height:0;position:relative}
 
 <div class="modal" id="settings">
   <div class="box">
-    <h3>Settings</h3>
+    <h3>Settings <span id="verStamp" style="font-size:12px;font-weight:400;color:var(--muted)"></span></h3>
+    <div class="field" id="diagBox" style="background:var(--panel-2);border-radius:10px;padding:8px 10px;font-size:13px"></div>
     <div class="field">
       <label for="haUrl">Home Assistant URL</label>
       <input id="haUrl" placeholder="http://homeassistant.local:8123">
@@ -710,6 +713,24 @@ main{flex:1;min-height:0;position:relative}
 
 <script>
 "use strict";
+/* ---------- version ----------
+   Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
+   because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
+const APP_VERSION = "2026.12.03-7";
+async function checkForUpdate(){
+  try{
+    const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
+    const txt = await (await fetch(u, {cache:"no-store"})).text();
+    const m = txt.match(/const APP_VERSION = "([^"]+)"/); if (!m || m[1] === APP_VERSION) return;
+    let tried = null; try{ tried = sessionStorage.getItem("hd.updateTried"); }catch{}
+    if (tried === m[1]){ toast(`Version ${m[1]} is on the server, but this browser keeps loading ${APP_VERSION}. Clear this app's cache.`, 9000); return; }
+    try{ sessionStorage.setItem("hd.updateTried", m[1]); }catch{}
+    const go = new URL(location.href); go.searchParams.set("v", m[1]); toast(`Updating to version ${m[1]}…`); setTimeout(() => location.replace(go), 800);
+  }catch{}
+}
+{ const v=document.getElementById("verTop"); if (v) v.textContent = "v" + APP_VERSION; }
+setTimeout(checkForUpdate, 4000); setInterval(checkForUpdate, 30 * 60 * 1000);
+
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -2377,7 +2398,8 @@ async function askLlm(text, onReply = () => {}){
       catch(err){ skipped.push(`${a.service} ${id} (${err.message})`); }
     });
   }));
-  return {reply:String(parsed.reply || (done.length ? "Done." : "")), done, skipped, secs:(performance.now() - t0) / 1000};
+  lastLlmSecs = (performance.now() - t0) / 1000;
+  return {reply:String(parsed.reply || (done.length ? "Done." : "")), done, skipped, secs:lastLlmSecs};
 }
 // Load the instructions and device list into llama.cpp's cache ahead of time, so the first command is quick.
 let warmT;
@@ -2385,6 +2407,7 @@ function warmLlm(delay = 3000){
   clearTimeout(warmT);
   if (!llmBase() || cfg.brain === "assist_only" || llmBlockedReason()) return;
   warmT = setTimeout(() => {
+    llmFetch("/v1/models", {}, 8000).then(j => { llmModelName = j.data?.[0]?.id || j.models?.[0]?.name || null; }).catch(() => {});
     const msgs = llmMessages("hello");
     fetch(llmBase() + "/v1/chat/completions", {method:"POST", headers:{"Content-Type":"application/json", ...(cfg.llmKey ? {Authorization:"Bearer " + cfg.llmKey} : {})},
       body:JSON.stringify({model:cfg.llmModel || "local", messages:msgs, max_tokens:1, cache_prompt:true, chat_template_kwargs:{enable_thinking:false}})}).catch(() => {});
@@ -2573,7 +2596,17 @@ function openSettings(){
   if (pinCfg && !isLocked()) return lockNow(openSettingsNow, true);
   openSettingsNow();
 }
+let lastLlmSecs = null, llmModelName = null;
+function renderDiag(){
+  $("#verStamp").textContent = "version " + APP_VERSION;
+  const plan = voicePlan();
+  const voice = plan.kind === "ha" ? `Home Assistant ${plan.entity} (${cfg.haTtsVoice})` : plan.voice ? `${plan.voice.name} (${plan.voice.lang})` : "browser default (no British male voice on this device)";
+  const gb = browserVoices.filter(v => /en[-_]GB/i.test(v.lang)).length;
+  const llm = !llmBase() || cfg.brain === "assist_only" ? "off" : llmBlockedReason() ? "blocked: this page is https, llama.cpp is http" : `${llmBase()}${llmModelName ? " · " + llmModelName : ""}${lastLlmSecs != null ? ` · last reply ${lastLlmSecs.toFixed(1)} s` : ""}`;
+  $("#diagBox").innerHTML = `<b>Voice now:</b> ${esc(voice)}<br><span style="color:var(--muted)">This device has ${browserVoices.length} voices, ${gb} British.</span><br><b>llama.cpp:</b> ${esc(llm)}<br><b>Page:</b> ${esc(location.protocol + "//" + location.host + location.pathname)}`;
+}
 function openSettingsNow(){
+  setTimeout(renderDiag, 0);
   $("#pinNew").value = ""; $("#lockAfter").value = String(lockAfter); updatePinUi();
   $("#llmUrl").value = cfg.llmUrl; $("#llmKey").value = cfg.llmKey; $("#voiceBrain").value = cfg.brain;
   $("#voicePitch").value = cfg.voicePitch; $("#voiceRate").value = cfg.voiceRate; $("#haTtsVoice").value = cfg.haTtsVoice;

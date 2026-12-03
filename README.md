@@ -34,6 +34,14 @@ Until you connect it, the dashboard runs on **demo data**, so you can try everyt
 
 To show it in the Home Assistant sidebar, go to **Settings → Dashboards → Add dashboard → Webpage** and enter `/local/dashboard/index.html`. Use this relative address rather than `http://<ip>:8123/...`: it then works both at home and through your https domain (a secure page can't embed an http one). Shown inside Home Assistant this way, the dashboard signs in with your Home Assistant session, so steps 3 and 4 aren't needed. After updating `index.html`, add `?v=<anything new>` to that address so browsers don't keep the old copy.
 
+## Updating and checking your version
+
+The version number shows under the date in the top-left corner (for example `v2026.12.03-7`), and again at the top of Settings. It changes with every update.
+
+To update, copy the new `index.html` over `/config/www/dashboard/index.html`. Open dashboards check for a newer copy a few seconds after loading and every 30 minutes, and reload themselves when they find one. If the version in the corner doesn't change, the browser or kiosk app is keeping an old copy: open the address with `?v=` and anything new on the end, or clear that app's cache.
+
+Settings also shows which voice is in use, how many voices the device has (and how many are British), and the llama.cpp model and last reply time, which helps when the voice or speed isn't what you expect.
+
 ## Running it somewhere else
 
 You can also open `index.html` from any web server or a tablet. Put your Home Assistant URL (for example `http://homeassistant.local:8123`) in Settings. For the calendar to load from a different address, allow that address in `configuration.yaml`:
