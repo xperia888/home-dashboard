@@ -594,6 +594,28 @@ main{flex:1;min-height:0;position:relative}
       </select>
     </div>
     <div class="field">
+      <label for="voicePick">Assistant voice</label>
+      <div class="field-row"><select id="voicePick" style="flex:1;min-width:0"></select><button class="btn sm" type="button" id="voiceTest">▶ Preview</button></div>
+      <small id="voiceHint"></small>
+    </div>
+    <div class="field">
+      <label>Voice pitch <span id="pitchVal"></span> · speed <span id="rateVal"></span></label>
+      <div class="field-row"><input type="range" id="voicePitch" min="0.5" max="1.5" step="0.05"><input type="range" id="voiceRate" min="0.7" max="1.6" step="0.05"></div>
+    </div>
+    <div class="field">
+      <label for="haTtsVoice">Home Assistant Piper voice</label>
+      <input id="haTtsVoice" placeholder="en_GB-alan-medium">
+      <small>Used when the voice comes from Home Assistant. en_GB-alan-medium and en_GB-northern_english_male-medium sound most like Jarvis.</small>
+    </div>
+    <div class="field">
+      <label for="persona">Assistant personality (llama.cpp)</label>
+      <select id="persona"><option value="jarvis">J.A.R.V.I.S.: calm British butler, calls you "sir"</option><option value="friendly">Friendly</option></select>
+    </div>
+    <div class="field">
+      <label><input type="checkbox" id="quickCmds"> Run simple commands instantly, without the AI</label>
+      <label><input type="checkbox" id="speakAlways"> Also speak replies to typed commands</label>
+    </div>
+    <div class="field">
       <label for="voiceLang">Voice language</label>
       <input id="voiceLang" placeholder="en-US">
     </div>
@@ -708,7 +730,8 @@ const nameOf = e => e.attributes?.friendly_name || e.entity_id;
 /* ---------- config ---------- */
 const cfg = Object.assign({
   url: "", token: "", weather: "auto", calendars: [], lang: navigator.language || "en-US", demo: false,
-  llmUrl: "http://192.168.1.79:8080", llmKey: "", brain: "llm"
+  llmUrl: "http://192.168.1.79:8080", llmKey: "", brain: "llm",
+  voice: "jarvis", voicePitch: .8, voiceRate: 1.05, haTtsVoice: "en_GB-alan-medium", persona: "jarvis", quick: true, speakAlways: false
 }, store.get("cfg", {}));
 // When served from Home Assistant (/local/...), the URL can be blank and the page origin is used.
 const baseUrl = () => (cfg.url || location.origin).replace(/\/+$/, "");
@@ -979,7 +1002,7 @@ function scheduleRender(id){
   });
 }
 
-function renderAll(){ fillSettingsLists(); renderDevices(); renderCams(); renderWeather(); loadCalendar(); renderAC(); photosLoaded = false; if (currentView === "photos") startPhotos(); }
+function renderAll(){ fillSettingsLists(); renderDevices(); renderCams(); renderWeather(); loadCalendar(); renderAC(); warmLlm(); photosLoaded = false; if (currentView === "photos") startPhotos(); }
 
 /* ---------- tabs ---------- */
 const VIEW_ORDER = ["home", "devices", "ac", "cams", "cal", "photos", "draw", "notes"];
@@ -2145,10 +2168,77 @@ function runLocalIntent(text){
   }
   return null;
 }
-function speak(text){
-  if (!("speechSynthesis" in window) || !text) return;
-  const u = new SpeechSynthesisUtterance(text); u.lang = cfg.lang; speechSynthesis.cancel(); speechSynthesis.speak(u);
+/* ---------- assistant voice (Jarvis) ----------
+   "Jarvis" picks the best British male voice this device has and lowers the pitch a little.
+   Devices without one (many tablets) can use Home Assistant's Piper voice instead, which sounds
+   the same everywhere because Home Assistant makes the audio. */
+let browserVoices = [];
+const JARVIS_NAMES = /\b(Daniel|Arthur|George|Oliver|Ryan|Thomas|Alfie|Malcolm|Elliot|Guy)\b|UK English Male|en-GB.*Male|British.*Male/i;
+const FEMALE_NAMES = /female|woman|Serena|Kate|Martha|Stephanie|Fiona|Moira|Susan|Hazel|Libby|Sonia|Maisie|Bella|Mia|Abbi|Hollie|Olivia|Amy|Emma|Karen|Samantha|Victoria|Tessa/i;
+function loadVoices(){ try{ browserVoices = speechSynthesis.getVoices() || []; }catch{ browserVoices = []; } if ($("#settings").classList.contains("open")) fillVoiceSelect(); }
+if ("speechSynthesis" in window){ loadVoices(); speechSynthesis.addEventListener?.("voiceschanged", loadVoices); }
+function jarvisBrowserVoice(){
+  const gb = browserVoices.filter(v => /en[-_]GB/i.test(v.lang));
+  return gb.find(v => JARVIS_NAMES.test(v.name)) || browserVoices.find(v => /^en/i.test(v.lang) && JARVIS_NAMES.test(v.name)) || gb.find(v => !FEMALE_NAMES.test(v.name)) || null;
 }
+const ttsEntities = () => [...states.values()].filter(e => domainOf(e.entity_id) === "tts" && e.state !== "unavailable");
+const piperEntity = () => ttsEntities().find(e => /piper/i.test(e.entity_id + " " + nameOf(e)));
+// Which engine a reply is spoken with right now.
+function voicePlan(){
+  const v = cfg.voice || "jarvis";
+  if (v.startsWith("ha:") && ha instanceof HAClient) return {kind:"ha", entity:v.slice(3)};
+  if (v === "jarvis"){
+    const bv = jarvisBrowserVoice();
+    if (bv) return {kind:"browser", voice:bv, jarvis:true};
+    const p = piperEntity(); if (p && ha instanceof HAClient) return {kind:"ha", entity:p.entity_id, jarvis:true};
+    return {kind:"browser", voice:browserVoices.find(x => /en[-_]GB/i.test(x.lang)) || null, jarvis:true};
+  }
+  if (v === "default") return {kind:"browser", voice:null};
+  return {kind:"browser", voice:browserVoices.find(x => x.name === v) || null};
+}
+let audioChain = Promise.resolve(), currentAudio = null;
+function stopSpeaking(){ try{ speechSynthesis.cancel(); }catch{} if (currentAudio){ currentAudio.pause(); currentAudio = null; } audioChain = Promise.resolve(); }
+async function haTtsUrl(entity, text){
+  const body = {engine_id:entity, message:text, cache:true};
+  if (/piper/i.test(entity) && cfg.haTtsVoice) body.options = {voice:cfg.haTtsVoice};
+  const r = await fetch(baseUrl() + "/api/tts_get_url", {method:"POST", headers:{Authorization:"Bearer " + ha.token, "Content-Type":"application/json"}, body:JSON.stringify(body)});
+  if (!r.ok) throw new Error("Home Assistant voice: " + r.status);
+  const j = await r.json(); return j.path ? baseUrl() + j.path : j.url;
+}
+function speak(text, queue = false){
+  text = String(text || "").replace(/[*_#`]/g, "").trim(); if (!text) return;
+  if (!queue) stopSpeaking();
+  const plan = voicePlan();
+  if (plan.kind === "ha"){
+    const urlP = haTtsUrl(plan.entity, text).catch(err => { console.warn(err); return null; });  // fetch now, play in order
+    audioChain = audioChain.then(async () => {
+      const url = await urlP; if (!url) return;
+      await new Promise(res => { const a = new Audio(url); currentAudio = a; a.playbackRate = cfg.voiceRate || 1; a.onended = a.onerror = res; a.play().catch(res); });
+    });
+    return;
+  }
+  if (!("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  if (plan.voice){ u.voice = plan.voice; u.lang = plan.voice.lang; } else u.lang = plan.jarvis ? "en-GB" : cfg.lang;
+  u.pitch = cfg.voicePitch ?? (plan.jarvis ? .8 : 1);
+  u.rate = cfg.voiceRate ?? (plan.jarvis ? 1.05 : 1);
+  speechSynthesis.speak(u);
+}
+function fillVoiceSelect(){
+  const sel = $("#voicePick"); if (!sel) return;
+  const best = jarvisBrowserVoice(), p = piperEntity();
+  const opts = [`<option value="jarvis">🎩 Jarvis (best British male voice${best ? ": " + esc(best.name) : p ? ": Home Assistant Piper" : ""})</option>`];
+  for (const e of ttsEntities()) opts.push(`<option value="ha:${esc(e.entity_id)}">🏠 Home Assistant: ${esc(nameOf(e))}${/piper/i.test(e.entity_id) ? " (British voice " + esc(cfg.haTtsVoice) + ")" : ""}</option>`);
+  opts.push(`<option value="default">Browser default</option>`);
+  for (const v of [...browserVoices].sort((a, b) => (b.lang.startsWith("en") - a.lang.startsWith("en")) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name)))
+    opts.push(`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`);
+  sel.innerHTML = opts.join(""); sel.value = cfg.voice || "jarvis"; if (!sel.value) sel.value = "jarvis";
+  const plan = voicePlan();
+  $("#voiceHint").textContent = plan.kind === "ha" ? `Spoken by Home Assistant (${plan.entity}). Same voice on every screen.`
+    : plan.voice ? `Spoken by this device's voice "${plan.voice.name}".`
+    : (cfg.voice === "jarvis" ? "This device has no British male voice. Install the Piper add-on in Home Assistant (voice en_GB-alan-medium) for a Jarvis voice on every screen." : "Using the browser's default voice.");
+}
+
 /* ---------- llama.cpp assistant ----------
    Sends the command plus a compact list of your devices to a llama.cpp server (OpenAI-compatible
    /v1/chat/completions). The model answers with JSON: a short reply and the Home Assistant service
@@ -2169,7 +2259,7 @@ function homeContext(){
   for (const e of states.values()){
     const d = domainOf(e.entity_id), a = e.attributes;
     if (hiddenEntities.has(e.entity_id) || e.state === "unavailable") continue;
-    const sensor = (d === "sensor" && ["temperature","humidity","power","energy","battery","illuminance"].includes(a.device_class)) || d === "binary_sensor" || d === "weather";
+    const sensor = (d === "sensor" && ["temperature","humidity","power"].includes(a.device_class)) || (d === "binary_sensor" && ["door","window","opening","motion","garage_door"].includes(a.device_class)) || d === "weather";
     if (!LLM_SERVICES[d] && !sensor) continue;
     let extra = "";
     if (d === "climate") extra = ` (target ${a.temperature}°, now ${a.current_temperature}°, modes ${(a.hvac_modes || []).join("/")}${a.fan_modes ? `, fan ${a.fan_mode} of ${a.fan_modes.join("/")}` : ""})`;
@@ -2178,7 +2268,7 @@ function homeContext(){
     else if (d === "weather") extra = ` ${a.temperature}${a.temperature_unit || "°"}`;
     else if (d === "binary_sensor") extra = ` (${prettyState(e)})`;
     lines.push(`${e.entity_id} | ${nameOf(e)} | ${e.state}${extra}${areaOfEntity[e.entity_id] ? " | " + areaOfEntity[e.entity_id] : ""}`);
-    if (lines.length >= 250) break;
+    if (lines.length >= 160) break;
   }
   return lines.join("\n");
 }
@@ -2201,41 +2291,104 @@ async function llmFetch(path, opts = {}, ms = 90000){
     throw err;
   }finally{ clearTimeout(t); }
 }
-async function askLlm(text){
-  const sys = `You are the voice assistant of a family home dashboard connected to Home Assistant. Now: ${new Date().toLocaleString()}.
-Always answer with JSON only: {"reply": "<short, friendly spoken answer, 1-2 sentences>", "actions": [{"service": "<domain>.<service>", "entity_id": "<entity_id from the list>", "data": {}}]}
-Add actions only when the user wants to control something, otherwise "actions": []. Use one action per entity, and only entity ids from the list below.
-Allowed services: ${Object.entries(LLM_SERVICES).map(([d, v]) => `${d}: ${v.join(", ")}`).join("; ")}.
-Data examples: light.turn_on {"brightness_pct": 40}; climate.set_temperature {"temperature": 24}; climate.set_hvac_mode {"hvac_mode": "cool"}; climate.set_fan_mode {"fan_mode": "low"}; cover.set_cover_position {"position": 50}; media_player.volume_set {"volume_level": 0.3}; fan.set_percentage {"percentage": 50}.
-Never unlock doors or disarm alarms: say that has to be done by hand. You can also answer general questions briefly.
-Devices (entity_id | name | state | room):
-${homeContext()}`;
-  const body = {model:cfg.llmModel || "local", temperature:.2, max_tokens:500, stream:false,
-    messages:[{role:"system", content:sys}, ...llmHistory.slice(-8), {role:"user", content:text}],
-    response_format:{type:"json_object", schema:LLM_SCHEMA}};
-  let j;
-  try{ j = await llmFetch("/v1/chat/completions", {method:"POST", body:JSON.stringify(body)}); }
+const LLM_RULES = `Answer with JSON only: {"reply": "<one short spoken sentence>", "actions": [{"service": "<domain>.<service>", "entity_id": "<id from the device list>", "data": {}}]}
+Use actions only to control devices, otherwise "actions": []. Only use ids from the device list.
+Services: ${Object.entries(LLM_SERVICES).map(([d, v]) => `${d}: ${v.join(",")}`).join("; ")}.
+Data: light.turn_on {"brightness_pct":40}; climate.set_temperature {"temperature":24}; climate.set_hvac_mode {"hvac_mode":"cool"}; climate.set_fan_mode {"fan_mode":"low"}; cover.set_cover_position {"position":50}; media_player.volume_set {"volume_level":0.3}.
+Never unlock doors or disarm alarms. Answer other questions briefly.`;
+const PERSONAS = {
+  jarvis:`You are J.A.R.V.I.S., the calm, quietly witty British AI butler who runs this home. Address the user as "sir". Be brief and polished.`,
+  friendly:`You are the friendly voice assistant of this home. Be brief and warm.`
+};
+function llmMessages(text){
+  // Instructions first and unchanged between requests, so llama.cpp can reuse its prompt cache.
+  const sys = `${PERSONAS[cfg.persona] || PERSONAS.jarvis} /no_think\n${LLM_RULES}\nDevices (id | name | state | room):\n${homeContext()}`;
+  const now = new Date().toLocaleString(undefined, {weekday:"short", hour:"numeric", minute:"2-digit", month:"short", day:"numeric"});
+  return [{role:"system", content:sys}, ...llmHistory.slice(-6), {role:"user", content:`(${now}) ${text}`}];
+}
+function llmBody(messages, extra = {}){
+  return {model:cfg.llmModel || "local", messages, temperature:.2, max_tokens:220, cache_prompt:true,
+    chat_template_kwargs:{enable_thinking:false}, response_format:{type:"json_object", schema:LLM_SCHEMA}, ...extra};
+}
+// Pull the (possibly unfinished) "reply" string out of streaming JSON.
+function partialReply(raw){
+  const m = raw.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)("?)/);
+  if (!m) return null;
+  let s = m[1].replace(/\\$/, "");
+  try{ s = JSON.parse('"' + s + '"'); }catch{}
+  return {text:s, done:m[2] === '"'};
+}
+async function streamCompletion(body, onText){
+  const blocked = llmBlockedReason(); if (blocked) throw new Error(blocked);
+  const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 120000);
+  let r;
+  try{
+    r = await fetch(llmBase() + "/v1/chat/completions", {method:"POST", signal:ctrl.signal,
+      headers:{"Content-Type":"application/json", ...(cfg.llmKey ? {Authorization:"Bearer " + cfg.llmKey} : {})}, body:JSON.stringify(body)});
+  }catch(err){
+    clearTimeout(t);
+    if (err.name === "AbortError") throw new Error("llama.cpp took too long to answer.");
+    throw new Error(`Couldn't reach llama.cpp at ${llmBase()}. Is llama-server running and reachable from this device?`);
+  }
+  if (!r.ok){ clearTimeout(t); throw new Error(`llama.cpp answered ${r.status}${r.status === 401 ? " (check the API key)" : ""}`); }
+  let raw = "";
+  try{
+    if (!/event-stream/.test(r.headers.get("content-type") || "") || !r.body){
+      const j = await r.json(); raw = j.choices?.[0]?.message?.content || ""; onText(raw); return raw;
+    }
+    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+    for (;;){
+      const {value, done} = await reader.read(); if (done) break;
+      buf += dec.decode(value, {stream:true});
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0){
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim(); if (data === "[DONE]") continue;
+        try{ const j = JSON.parse(data); const d = j.choices?.[0]?.delta?.content ?? j.choices?.[0]?.message?.content ?? ""; if (d){ raw += d; onText(raw); } }catch{}
+      }
+    }
+    return raw;
+  }finally{ clearTimeout(t); }
+}
+async function askLlm(text, onReply = () => {}){
+  const t0 = performance.now();
+  const messages = llmMessages(text);
+  const feed = raw => { const p = partialReply(raw); if (p) onReply(p.text, p.done); };
+  let raw;
+  try{ raw = await streamCompletion(llmBody(messages, {stream:true}), feed); }
   catch(err){
-    // Older llama-server builds reject response_format; retry without it.
-    if (/answered 400|answered 500/.test(err.message)){ delete body.response_format; j = await llmFetch("/v1/chat/completions", {method:"POST", body:JSON.stringify(body)}); }
+    // Older llama-server builds reject some options; retry with the basics.
+    if (/answered (400|500)/.test(err.message)) raw = await streamCompletion({model:cfg.llmModel || "local", messages, temperature:.2, max_tokens:220, stream:true}, feed);
     else throw err;
   }
-  const raw = (j.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  raw = raw.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
   let parsed = null;
   try{ parsed = JSON.parse(raw); }catch{ const m = raw.match(/\{[\s\S]*\}/); if (m) try{ parsed = JSON.parse(m[0]); }catch{} }
   if (!parsed || typeof parsed !== "object") parsed = {reply:raw || "Sorry, I didn't get an answer.", actions:[]};
   llmHistory.push({role:"user", content:text}, {role:"assistant", content:JSON.stringify(parsed)}); llmHistory = llmHistory.slice(-12);
   const done = [], skipped = [];
-  for (const a of Array.isArray(parsed.actions) ? parsed.actions : []){
-    let [dom, svc] = String(a?.service || "").split(".");
-    for (const id of [].concat(a?.entity_id || [])){
+  await Promise.all((Array.isArray(parsed.actions) ? parsed.actions : []).flatMap(a => {
+    const [dom, svc] = String(a?.service || "").split(".");
+    return [].concat(a?.entity_id || []).map(async id => {
       const d = dom === "homeassistant" ? domainOf(id) : dom;
-      if (!states.has(id) || domainOf(id) !== d || !LLM_SERVICES[d]?.includes(svc)){ skipped.push(`${a.service} ${id}`); continue; }
+      if (!states.has(id) || domainOf(id) !== d || !LLM_SERVICES[d]?.includes(svc)){ skipped.push(`${a.service} ${id}`); return; }
       try{ await ha.callService(d, svc, id, a.data && typeof a.data === "object" && !Array.isArray(a.data) ? a.data : {}); done.push(`${svc.replace(/_/g, " ")}: ${nameOf(states.get(id))}`); }
       catch(err){ skipped.push(`${a.service} ${id} (${err.message})`); }
-    }
-  }
-  return {reply:String(parsed.reply || (done.length ? "Done." : "")), done, skipped};
+    });
+  }));
+  return {reply:String(parsed.reply || (done.length ? "Done." : "")), done, skipped, secs:(performance.now() - t0) / 1000};
+}
+// Load the instructions and device list into llama.cpp's cache ahead of time, so the first command is quick.
+let warmT;
+function warmLlm(delay = 3000){
+  clearTimeout(warmT);
+  if (!llmBase() || cfg.brain === "assist_only" || llmBlockedReason()) return;
+  warmT = setTimeout(() => {
+    const msgs = llmMessages("hello");
+    fetch(llmBase() + "/v1/chat/completions", {method:"POST", headers:{"Content-Type":"application/json", ...(cfg.llmKey ? {Authorization:"Bearer " + cfg.llmKey} : {})},
+      body:JSON.stringify({model:cfg.llmModel || "local", messages:msgs, max_tokens:1, cache_prompt:true, chat_template_kwargs:{enable_thinking:false}})}).catch(() => {});
+  }, delay);
 }
 
 /* chat panel under the command bar */
@@ -2265,12 +2418,28 @@ async function handleCommand(text, spoken){
   $("#voiceInput").value = "";
   chatPush({who:"me", text});
   const ai = chatPush({who:"ai", thinking:true});
-  let reply = null, src = "", meta = null;
+  let reply = null, src = "", meta = null, alreadySpoken = false;
+  const speakIt = spoken || cfg.speakAlways;
+  const t0 = performance.now();
   const useLlm = !!llmBase() && cfg.brain !== "assist_only";
+  if (speakIt) stopSpeaking();
   // Notes and "show …" are dashboard features, so handle them here first.
   if (/^(add (a )?note|note|remember|show|go to|open (the |my )?(home|cameras?|calendar|devices?|notes|weather|lights?|switch|ac|aircon|air con|photos?|pictures|drawing|whiteboard))/i.test(text)){ reply = runLocalIntent(text); src = "Dashboard"; }
+  // Simple commands ("turn off the kitchen lights", "set the thermostat to 22") run instantly, without the AI.
+  if (!reply && useLlm && cfg.quick !== false && /^(turn|switch|toggle|lock|open|close|activate|run|start|set (the )?(thermostat|temperature|heating))\b/i.test(text)){
+    const r = runLocalIntent(text); if (r){ reply = cfg.persona === "jarvis" ? r.replace(/\.$/, ", sir.") : r; src = "Instant"; }
+  }
   if (!reply && useLlm && cfg.brain !== "assist"){
-    try{ const r = await askLlm(text); reply = r.reply; src = "llama.cpp"; meta = [...r.done.map(x => "✓ " + x), ...r.skipped.map(x => "✗ skipped " + x)]; if (!meta.length) meta = null; }
+    // Show and speak the reply while it is still being written.
+    let spokenTo = 0;
+    const onReply = (t, done) => {
+      Object.assign(ai, {thinking:false, text:t, src:"llama.cpp"}); renderChat();
+      if (!speakIt) return;
+      const end = done ? t.length : Math.max(t.lastIndexOf(". "), t.lastIndexOf("! "), t.lastIndexOf("? ")) + 1;
+      if (end > spokenTo){ speak(t.slice(spokenTo, end), true); spokenTo = end; alreadySpoken = true; }
+    };
+    try{ const r = await askLlm(text, onReply); reply = r.reply; src = "llama.cpp"; meta = [...r.done.map(x => "✓ " + x), ...r.skipped.map(x => "✗ skipped " + x)];
+      if (!alreadySpoken && speakIt){ speak(reply, true); alreadySpoken = true; } }
     catch(err){ meta = ["llama.cpp: " + err.message, "Falling back to Home Assistant Assist."]; }
   }
   if (!reply && ha){
@@ -2282,8 +2451,9 @@ async function handleCommand(text, spoken){
     }
   }
   reply = reply || "Sorry, I couldn't do that.";
+  meta = [...(meta || []), `⏱ ${((performance.now() - t0) / 1000).toFixed(1)} s`];
   Object.assign(ai, {thinking:false, text:reply, src, meta}); renderChat(); showChat(true);
-  if (spoken) speak(reply);
+  if (speakIt && !alreadySpoken) speak(reply, true);
 }
 $("#voiceForm").addEventListener("submit", ev => { ev.preventDefault(); handleCommand($("#voiceInput").value, false); });
 $("#voiceInput").addEventListener("focus", () => { if (chatLog.length){ renderChat(); showChat(false); } });
@@ -2406,6 +2576,9 @@ function openSettings(){
 function openSettingsNow(){
   $("#pinNew").value = ""; $("#lockAfter").value = String(lockAfter); updatePinUi();
   $("#llmUrl").value = cfg.llmUrl; $("#llmKey").value = cfg.llmKey; $("#voiceBrain").value = cfg.brain;
+  $("#voicePitch").value = cfg.voicePitch; $("#voiceRate").value = cfg.voiceRate; $("#haTtsVoice").value = cfg.haTtsVoice;
+  $("#persona").value = cfg.persona; $("#quickCmds").checked = cfg.quick !== false; $("#speakAlways").checked = !!cfg.speakAlways;
+  updateVoiceLabels(); fillVoiceSelect();
   $("#haUrl").value = cfg.url; $("#haToken").value = cfg.token; $("#voiceLang").value = cfg.lang;
   fillSettingsLists(); $("#settings").classList.add("open");
 }
@@ -2420,6 +2593,7 @@ $("#saveSettings").onclick = () => {
   }
   lockAfter = +$("#lockAfter").value; store.set("lockAfter", lockAfter); updatePinUi();
   cfg.llmUrl = $("#llmUrl").value.trim(); cfg.llmKey = $("#llmKey").value.trim(); cfg.brain = $("#voiceBrain").value; llmHistory = []; updateBrainLabel();
+  readVoiceForm(); warmLlm(500);
   cfg.url = $("#haUrl").value.trim(); cfg.token = $("#haToken").value.trim(); cfg.lang = $("#voiceLang").value.trim() || "en-US";
   cfg.weather = $("#weatherEntity").value || "auto";
   cfg.calendars = [...$("#calEntities").selectedOptions].map(o => o.value);
@@ -2432,6 +2606,18 @@ $("#llmTest").onclick = async () => {
   try{ const j = await llmFetch("/v1/models", {}, 8000); const m = j.data?.[0]?.id || j.models?.[0]?.name || "a model"; $("#llmState").textContent = `✓ Connected. llama.cpp is serving ${m}.`; }
   catch(err){ $("#llmState").textContent = "✗ " + err.message; }
   finally{ cfg.llmUrl = prev.url; cfg.llmKey = prev.key; }
+};
+function updateVoiceLabels(){ $("#pitchVal").textContent = (+$("#voicePitch").value).toFixed(2); $("#rateVal").textContent = (+$("#voiceRate").value).toFixed(2) + "×"; }
+function readVoiceForm(){
+  Object.assign(cfg, {voice:$("#voicePick").value || "jarvis", voicePitch:+$("#voicePitch").value, voiceRate:+$("#voiceRate").value,
+    haTtsVoice:$("#haTtsVoice").value.trim() || "en_GB-alan-medium", persona:$("#persona").value, quick:$("#quickCmds").checked, speakAlways:$("#speakAlways").checked});
+}
+for (const id of ["#voicePitch", "#voiceRate"]) $(id).addEventListener("input", updateVoiceLabels);
+$("#voicePick").addEventListener("change", () => { const keep = cfg.voice; cfg.voice = $("#voicePick").value; fillVoiceSelect(); $("#voicePick").value = cfg.voice; cfg.voice = keep; });
+$("#voiceTest").onclick = () => {
+  const keep = {...cfg}; readVoiceForm();
+  speak(cfg.persona === "jarvis" ? "Good evening, sir. All systems are online, and the house is running smoothly." : "Hi! Everything at home looks good.");
+  Object.assign(cfg, {voice:keep.voice, voicePitch:keep.voicePitch, voiceRate:keep.voiceRate, haTtsVoice:keep.haTtsVoice, persona:keep.persona, quick:keep.quick, speakAlways:keep.speakAlways});
 };
 $("#demoBtn").onclick = () => { cfg.demo = true; store.set("cfg", cfg); $("#settings").classList.remove("open"); start(); };
 

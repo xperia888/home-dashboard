@@ -66,6 +66,20 @@ What llama.cpp needs:
 - llama-server allows requests from web pages by default, so no CORS setup is needed.
 - **https:** browsers block an `https://` page from calling a plain `http://` address. If you open the dashboard over https (for example through Nabu Casa), llama.cpp has to be behind https too, for example through a reverse proxy. Opening the dashboard over `http://` on your home network works as is. Note that the microphone needs https, so on plain http you type commands instead of speaking them.
 
+### Jarvis voice
+
+In **Settings → Assistant voice**, **Jarvis** (the default) uses the best British male voice the device has, slightly lower and faster, and the llama.cpp assistant talks like J.A.R.V.I.S. and calls you "sir" (switch to **Friendly** under personality). Press **Preview** to hear it, and adjust pitch and speed.
+
+Many tablets and kiosk browsers have no British male voice. For the same Jarvis voice on every screen, install the **Piper** add-on in Home Assistant (with the Wyoming integration). The dashboard then has Home Assistant speak replies with the Piper voice `en_GB-alan-medium` (or `en_GB-northern_english_male-medium`); Jarvis picks this automatically when the device has no British male voice, or you can choose it in the voice list.
+
+### Faster replies
+
+- Simple commands such as "turn off the kitchen lights" or "set the thermostat to 22" run instantly without the AI (turn this off in Settings if you prefer).
+- llama.cpp replies stream in: the chat shows the answer as it's written and the first sentence is spoken as soon as it's ready.
+- "Thinking" is switched off for models that support it (Qwen 3 and similar), which is usually the biggest delay.
+- The instructions and device list are loaded into llama.cpp's cache when the dashboard opens, so the first command doesn't pay for them.
+- Each reply shows how long it took. If it's still slow, the model is the limit: a smaller model (3B–8B, Q4) or GPU offload (`-ngl 99`) makes the biggest difference. Starting llama-server with `--parallel 1` keeps the cache for this dashboard.
+
 ## Photo frame sources
 
 Open **Photos → ⚙ Sources**.
