@@ -5,16 +5,22 @@ A single-file dashboard (`index.html`, no build step) for Home Assistant with:
 - **Devices**: every entity from Home Assistant, live over the WebSocket API, grouped by room or type, with search, favorites (★) and filters. Tap lights, switches, fans and helpers to toggle them. Lights get a brightness slider, thermostats get +/−, covers get Open/Stop/Close, locks get Lock/Unlock (unlock needs a second tap), media players get Play/Pause and volume, vacuums get Start/Dock, and scenes and scripts run on tap.
 - **Weather**: a Home Assistant weather entity with a 5-day forecast, or Open-Meteo (free, no key) at your home's location.
 - **Calendar**: a full month view with event titles, plus today's and upcoming events from your Home Assistant calendars (Google, CalDAV, local and so on).
-- **Notes**: a quick to-do style list, saved in the browser you use.
+- **Notes**: a quick list on Home. Tap a note to open it in a pop-up, where you can type or **write by hand** (finger, mouse or stylus, with pressure on pens). Pick a colour per note. Notes are saved in the browser you use.
+- **AC**: one panel for every air conditioner and thermostat (Home Assistant `climate` entities). Each zone has a temperature dial with + and −, mode buttons (cool, heat, dry, fan, auto, off, whatever that unit supports), fan speed and a power button. The top bar shows how many zones are running and the average indoor temperature, and has **Set all** to one temperature, **All cool / heat / …** and **All off**.
+- **Draw**: a full-screen drawing board with pen, highlighter, eraser, sizes, colours, undo and redo, on paper, grid or chalkboard. It saves itself, and you can save a drawing as a note or download it as a PNG.
+- **Photos**: a photo frame slideshow with slow zoom and crossfades, a clock, and full-screen mode. Photos can come from your **NAS through Home Assistant**, **Google Photos**, or uploads from this device. A **photo booth** takes selfies with a 3-2-1 countdown, flash and filters, and adds them to the frame. You can also have the dashboard switch to the photo frame after a few idle minutes.
 - **Cameras**: live MJPEG streams from every `camera.*` entity through Home Assistant's camera proxy. Tap one to view it full size.
 - **Voice control**: tap the mic, or type into the command bar. Commands go to Home Assistant **Assist**, so anything Assist understands works ("turn off the kitchen lights", "set the thermostat to 21", "what's the temperature in the living room"). Replies are spoken aloud. The dashboard also handles "note buy milk" and "show cameras" itself, and falls back to its own parser for on/off, lock, open/close, scenes and the thermostat if Assist doesn't understand.
 
 Everything fits on one screen without scrolling. The dashboard is split into tabs:
 
 - **Home**: weather, today's events, notes, and your favorite devices.
+- **AC**: central air-conditioning control for all zones.
 - **Devices**: filter by **room** and by **type** (Lights, Switches, Fans, Climate, Locks and so on), together or separately. Tap one type to show only it, tap more to add them, or tap "All types" to clear. Sort by type, by room or A–Z, and search by name. Tiles are sized to fill the screen. When there are more than fit, swipe, use the arrow keys or scroll the mouse wheel to flip pages.
 - **Cameras**: every camera, sized as large as the screen allows.
 - **Calendar**: a full month with event titles, and the selected day's events beside it.
+- **Photos**: photo frame and photo booth.
+- **Draw**: drawing board.
 
 On phones, Notes gets its own tab and Home shows the weather and quick controls. Saying or typing "show cameras" or "show calendar" switches tabs, and "show the lights" or "show switches" opens Devices filtered to that type. Switching tabs slides and fades the new page in, the tab highlight glides across, and tiles ripple when tapped. These effects turn off if the device is set to reduce motion. Add `?view=devices` (or `cams`, `cal`) to the address to open a tab directly, which is handy for a wall tablet.
 
@@ -46,6 +52,25 @@ Devices, cameras, weather and voice work without this. Only the calendar uses a 
 - Browsers only allow the microphone on **https://** or **localhost**. If you open Home Assistant over plain `http://` on your network, the mic button will tell you so. Typed commands still work. Use your HTTPS address (Nabu Casa, or your own certificate) to enable the mic.
 - Speech recognition works in Chrome, Edge and Safari. Firefox doesn't support it, so type commands there.
 - Set the voice language in Settings (for example `en-US`, `en-GB`, `hi-IN`).
+
+## Photo frame sources
+
+Open **Photos → ⚙ Sources**.
+
+**NAS (through Home Assistant).** In Home Assistant, go to Settings → System → Storage → **Add network storage**, enter your NAS share, and choose usage **Media**. Then in the dashboard press **Browse…**, open the folder with your photos and press **Use this folder**. Subfolders (up to 3 levels) are included. Photos you put in Home Assistant's own `/media` folder work the same way.
+
+**Google Photos.** Google only lets apps show photos that you pick, so you choose photos or albums in Google Photos and the dashboard keeps copies in this browser. It needs a free Google OAuth client ID and an https address for the dashboard (Nabu Casa or your own certificate):
+
+1. Go to the Google Cloud console, create a project, and enable the **Google Photos Picker API**.
+2. Set up the OAuth consent screen (External) and add your Google account as a test user.
+3. Create credentials → **OAuth client ID** → Web application, and add your dashboard's address (for example `https://xxxx.ui.nabu.casa`) under Authorized JavaScript origins.
+4. Paste the client ID into Photos → Sources and press **Pick from Google Photos**. Choose photos in the Google window that opens, then come back.
+
+To add more later, pick again. **Remove all** deletes the saved copies.
+
+**This device.** Upload photos from the computer or tablet you're using. Photo booth shots are kept here too.
+
+The camera for the photo booth, like the microphone, only works on https:// or localhost.
 
 ## PIN lock
 

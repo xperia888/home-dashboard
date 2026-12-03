@@ -24,6 +24,7 @@
   --text:#161a20; --muted:#5f6b7a; --shadow:0 1px 3px rgba(20,30,50,.08);
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body{overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -184,6 +185,113 @@ main{flex:1;min-height:0;position:relative}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;max-width:min(92vw,560px);z-index:50;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 
+/* AC panel */
+#view-ac{flex-direction:column;gap:10px}
+.ac-master{display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:none;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px}
+.ac-master .sum{font-weight:600;margin-right:auto}
+.ac-master .sum small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.ac-set{display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);border-radius:12px;padding:3px}
+.ac-set b{min-width:52px;text-align:center;font-size:18px;font-variant-numeric:tabular-nums}
+.ac-grid{flex:1;min-height:0;display:grid;gap:10px;overflow:auto}
+.zone{--mc:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px;display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0;position:relative;overflow:hidden;transition:border-color .3s}
+.zone.on{border-color:color-mix(in srgb,var(--mc) 60%,var(--line))}
+.zone::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--mc) 24%,transparent),transparent 62%);opacity:0;transition:opacity .5s;pointer-events:none}
+.zone.on::before{opacity:1}
+.zone>*{position:relative}
+.zone .zh{display:flex;align-items:center;gap:10px}
+.zone .zh .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zone .zh .cur{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zone .pw{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--panel-2);display:grid;place-items:center;flex:none;transition:background .3s}
+.zone.on .pw{background:var(--mc);border-color:var(--mc);color:#fff;box-shadow:0 0 16px color-mix(in srgb,var(--mc) 60%,transparent)}
+.dial{flex:1;min-height:110px;display:flex;align-items:center;justify-content:center;gap:12px}
+.dial .ring{position:relative;height:100%;max-height:200px;aspect-ratio:1;display:grid;place-items:center}
+.dial .ring svg{position:absolute;inset:0;width:100%;height:100%}
+.dial .ring circle.val{transition:stroke-dasharray .4s ease}
+.zone.on .dial .ring circle.val{filter:drop-shadow(0 0 4px var(--mc))}
+.dial .tgt{font-size:clamp(24px,3.4vw,40px);font-weight:600;letter-spacing:-1px;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+.dial .now{font-size:12px;color:var(--muted);text-align:center}
+.dial .adj{width:46px;height:46px;border-radius:50%;font-size:22px;padding:0;flex:none}
+.modes,.fans{display:flex;gap:4px}
+.modes button,.fans button{flex:1;min-width:0;border:1px solid var(--line);background:var(--panel-2);border-radius:10px;padding:6px 2px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .2s,color .2s}
+.modes button.on{background:var(--mc);border-color:var(--mc);color:#fff}
+.fans button.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.fans .lbl{font-size:11px;color:var(--muted);align-self:center;margin-right:4px}
+.zone{container-type:inline-size}
+@container (max-width:380px){.modes .ml{display:none}.modes button{font-size:16px;padding:4px 0}}
+
+/* notes: list items open a pop-up editor */
+.note .body{flex:1;min-width:0;cursor:pointer}
+.note .body .txt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ink-thumb{display:block;max-width:100%;max-height:90px;background:#fdfaf0;border-radius:8px;margin-top:2px}
+.note-box{width:min(920px,100%);height:min(680px,92vh);display:flex;flex-direction:column;gap:10px}
+.nm-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.swatches{display:flex;gap:6px}
+.swatches i{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent}
+.swatches i.on{border-color:var(--text)}
+#noteText{flex:1;min-height:0;resize:none;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:17px;line-height:1.5}
+.ink-wrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.ink-wrap canvas{flex:1;min-height:0;width:100%;border-radius:12px;background:#fdfaf0;
+  background-image:linear-gradient(#e6e0cc 1px,transparent 1px);background-size:100% 34px;cursor:crosshair}
+
+/* sketch toolbar (notes + drawing board) */
+.sk-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:none}
+.sk-tools .grp{display:flex;gap:4px;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:3px}
+.sk-tools button{border:0;background:none;border-radius:9px;min-width:34px;height:32px;padding:0 6px;font-size:16px}
+.sk-tools button.on{background:var(--text);color:var(--bg)}
+.sk-tools .sw{width:24px;height:24px;min-width:0;border-radius:50%;padding:0;border:2px solid var(--line)}
+.sk-tools .sw.on{outline:2px solid var(--accent-2);outline-offset:2px;background-clip:padding-box}
+.sk-tools .sz i{display:block;border-radius:50%;background:currentColor;margin:auto}
+.sk-tools input[type=color]{width:30px;height:30px;border:0;padding:0;background:none}
+
+/* drawing board */
+#view-draw{flex-direction:column;gap:10px}
+.board{flex:1;min-height:0;width:100%;border-radius:var(--radius);border:1px solid var(--line);touch-action:none;cursor:crosshair}
+.board.paper{background:#fdfdfb}
+.board.grid{background:#fdfdfb;background-image:linear-gradient(#e5e7eb 1px,transparent 1px),linear-gradient(90deg,#e5e7eb 1px,transparent 1px);background-size:28px 28px}
+.board.chalk{background:#1f3a2e;background-image:radial-gradient(rgba(255,255,255,.04) 1px,transparent 1px);background-size:6px 6px}
+
+/* photo frame */
+#view-photos{border-radius:var(--radius);overflow:hidden;background:#000}
+#view-photos:fullscreen{border-radius:0}
+.slide{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.6s ease}
+.slide.fit{object-fit:contain}
+.slide.show{opacity:1}
+.slide.kb{animation:kenburns var(--kbdur,10s) ease-out forwards}
+@keyframes kenburns{from{transform:scale(1.0) translate(0,0)}to{transform:scale(1.12) translate(var(--kx,0%),var(--ky,0%))}}
+.slide-bg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(30px) brightness(.6);opacity:.8}
+.ph-over{position:absolute;inset:auto 0 0 0;padding:18px 20px;display:flex;align-items:flex-end;gap:12px;background:linear-gradient(transparent,rgba(0,0,0,.6));color:#fff}
+.ph-over .pclock{font-size:44px;font-weight:600;letter-spacing:-1px;line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.5)}
+.ph-over .pdate{opacity:.85;font-size:14px}
+.ph-over .pcap{opacity:.7;font-size:12px;margin-top:2px}
+.ph-ctl{display:flex;gap:6px;transition:opacity .4s}
+.ph-ctl button{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:12px;height:40px;min-width:40px;padding:0 10px;backdrop-filter:blur(8px)}
+#view-photos.idle .ph-ctl{opacity:0}
+.ph-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:20px}
+.src-list{display:flex;flex-direction:column;gap:12px}
+.src{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.src h4{margin:0 0 6px;display:flex;align-items:center;gap:8px}
+.src h4 .spacer{flex:1}
+.src p{margin:4px 0;color:var(--muted);font-size:13px}
+.src .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.src input[type=text]{flex:1;min-width:160px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.folders{max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.folders button{text-align:left;border:0;background:var(--panel);border-radius:8px;padding:6px 10px}
+
+/* photo booth */
+.booth-box{width:min(900px,100%);display:flex;flex-direction:column;gap:10px}
+.booth-stage{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:62vh}
+.booth-stage video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.booth-count{position:absolute;inset:0;display:grid;place-items:center;font-size:120px;font-weight:700;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.6);pointer-events:none}
+.booth-count span{animation:pop 1s ease-out}
+@keyframes pop{from{transform:scale(1.8);opacity:0}30%{opacity:1}to{transform:scale(1);opacity:.9}}
+.booth-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.booth-flash.go{animation:flash .5s ease-out}
+@keyframes flash{from{opacity:1}to{opacity:0}}
+.shots{display:flex;gap:6px;overflow-x:auto;min-height:64px}
+.shots img{height:64px;border-radius:8px}
+.shutter{width:68px;height:68px;border-radius:50%;border:4px solid var(--text);background:var(--bad);margin:0 auto}
+.filters{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+
 /* PIN lock */
 .lock{position:fixed;inset:0;z-index:60;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:16px}
 .lock.open{display:flex;animation:viewIn .35s ease-out}
@@ -272,8 +380,11 @@ main{flex:1;min-height:0;position:relative}
     <span class="tab-ind" id="tabInd" aria-hidden="true"></span>
     <button class="tab on" data-view="home" role="tab">🏠 Home</button>
     <button class="tab" data-view="devices" role="tab">💡 Devices <span class="badge" id="devBadge"></span></button>
+    <button class="tab" data-view="ac" role="tab">❄️ AC <span class="badge" id="acBadge"></span></button>
     <button class="tab" data-view="cams" role="tab">📷 Cameras <span class="badge" id="camBadge"></span></button>
     <button class="tab" data-view="cal" role="tab">📅 Calendar</button>
+    <button class="tab" data-view="photos" role="tab">🖼️ Photos</button>
+    <button class="tab" data-view="draw" role="tab">🎨 Draw</button>
     <button class="tab phone-only" data-view="notes" role="tab">📝 Notes</button>
   </nav>
 
@@ -290,7 +401,7 @@ main{flex:1;min-height:0;position:relative}
           <div class="events" id="todayEvents"></div>
         </div>
         <div class="card c-notes">
-          <h2>Notes<span class="spacer"></span><button class="btn sm" id="clearDone">Clear done</button></h2>
+          <h2>Notes<span class="spacer"></span><button class="btn sm" id="noteHand" title="Handwritten note">✍️ Write</button><button class="btn sm" id="clearDone">Clear done</button></h2>
           <form class="note-add" id="noteForm">
             <input id="noteInput" placeholder="Add a note…" aria-label="New note">
             <button class="btn primary sm">Add</button>
@@ -318,6 +429,45 @@ main{flex:1;min-height:0;position:relative}
       <div class="chips" id="roomChips"></div>
       <div class="chips" id="typeChips"></div>
       <div class="pager" id="devPager"></div>
+    </section>
+
+    <!-- AC: central air-conditioning control -->
+    <section class="view" id="view-ac">
+      <div class="ac-master" id="acMaster"></div>
+      <div class="ac-grid" id="acGrid"></div>
+    </section>
+
+    <!-- PHOTOS: photo frame slideshow -->
+    <section class="view" id="view-photos">
+      <div class="slide-bg" id="slideBg"></div>
+      <img class="slide" id="slideA" alt="">
+      <img class="slide" id="slideB" alt="">
+      <div class="ph-empty" id="phEmpty" hidden>
+        <div style="font-size:40px">🖼️</div>
+        <div><b>No photos yet</b><br><span style="opacity:.8">Add photos from Google Photos, your NAS through Home Assistant, or this device.</span></div>
+        <button class="btn primary" data-ph="sources">Add photos</button>
+      </div>
+      <div class="ph-over">
+        <div style="flex:1;min-width:0">
+          <div class="pclock" id="phClock"></div>
+          <div class="pdate" id="phDate"></div>
+          <div class="pcap" id="phCap"></div>
+        </div>
+        <div class="ph-ctl">
+          <button data-ph="prev" aria-label="Previous photo">◀</button>
+          <button data-ph="play" id="phPlay" aria-label="Pause">❚❚</button>
+          <button data-ph="next" aria-label="Next photo">▶</button>
+          <button data-ph="booth" title="Photo booth">📸 Booth</button>
+          <button data-ph="sources" title="Photo sources">⚙ Sources</button>
+          <button data-ph="full" aria-label="Full screen">⛶</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- DRAW: drawing board -->
+    <section class="view" id="view-draw">
+      <div class="sk-tools" id="boardTools"></div>
+      <canvas class="board paper" id="board"></canvas>
     </section>
 
     <!-- CAMERAS: all cameras sized to fit -->
@@ -401,6 +551,66 @@ main{flex:1;min-height:0;position:relative}
 <div class="modal" id="camModal"><div class="box" style="width:min(1100px,100%)">
   <h3 id="camModalTitle"></h3><img class="cam-full" id="camModalImg" alt="">
   <div class="actions"><button class="btn" id="camModalClose">Close</button></div>
+</div></div>
+
+<div class="modal" id="noteModal"><div class="box note-box">
+  <div class="nm-head">
+    <div class="seg" id="noteKind"><button data-k="text">⌨️ Type</button><button data-k="ink">✍️ Handwrite</button></div>
+    <span class="spacer"></span>
+    <div class="swatches" id="noteColors"></div>
+  </div>
+  <textarea id="noteText" placeholder="Write a note…"></textarea>
+  <div class="ink-wrap" id="noteInkWrap" hidden>
+    <div class="sk-tools" id="noteInkTools"></div>
+    <canvas id="noteInk"></canvas>
+  </div>
+  <div class="actions" style="margin-top:0">
+    <button class="btn" id="noteDelete">Delete</button>
+    <span class="spacer"></span>
+    <button class="btn" id="noteCancel">Cancel</button>
+    <button class="btn primary" id="noteSave">Save</button>
+  </div>
+</div></div>
+
+<div class="modal" id="photoModal"><div class="box" style="width:min(640px,100%)">
+  <h3>Photo sources</h3>
+  <div class="src-list">
+    <div class="src">
+      <h4>🏠 NAS / Home Assistant media<span class="spacer"></span><label class="pill"><input type="checkbox" id="srcHa"> Use</label></h4>
+      <p>Shows photos from a folder in Home Assistant's Media. To use your NAS, add it in Home Assistant under Settings → System → Storage → Add network storage, with usage "Media".</p>
+      <div class="row"><input type="text" id="haFolder" placeholder="media-source://media_source/local/photos"><button class="btn sm" id="haBrowse">Browse…</button></div>
+      <div class="folders" id="haFolders" hidden></div>
+      <p id="haCount"></p>
+    </div>
+    <div class="src">
+      <h4>🌈 Google Photos<span class="spacer"></span><label class="pill"><input type="checkbox" id="srcGoogle"> Use</label></h4>
+      <p>Pick photos or albums in Google Photos; the dashboard saves copies in this browser. Needs a Google OAuth client ID (see the README) and an https address.</p>
+      <div class="row"><input type="text" id="gClientId" placeholder="Google OAuth client ID (…apps.googleusercontent.com)"></div>
+      <div class="row"><button class="btn sm primary" id="gPick">Pick from Google Photos</button><a id="gOpen" target="_blank" rel="noopener" hidden class="btn sm">Open Google Photos</a><span id="gCount" class="pill"></span><button class="btn sm" data-clear="google">Remove all</button></div>
+    </div>
+    <div class="src">
+      <h4>💻 This device and photo booth<span class="spacer"></span><label class="pill"><input type="checkbox" id="srcDevice"> Use</label></h4>
+      <div class="row"><label class="btn sm primary" style="cursor:pointer">Upload photos<input type="file" id="phUpload" accept="image/*" multiple hidden></label><span id="dCount" class="pill"></span><button class="btn sm" data-clear="device">Remove uploads</button><button class="btn sm" data-clear="booth">Remove booth photos</button></div>
+    </div>
+    <div class="src">
+      <h4>⏱ Slideshow</h4>
+      <div class="row">
+        <label>Change every <select id="phInterval"><option value="5">5 s</option><option value="8">8 s</option><option value="15">15 s</option><option value="30">30 s</option><option value="60">1 min</option></select></label>
+        <label><input type="checkbox" id="phShuffle"> Shuffle</label>
+        <label><input type="checkbox" id="phFit"> Show whole photo</label>
+      </div>
+      <div class="row"><label>Show photos after <select id="phIdle"><option value="0">never</option><option value="2">2 min</option><option value="5">5 min</option><option value="15">15 min</option></select> without use</label></div>
+    </div>
+  </div>
+  <div class="actions"><button class="btn primary" id="phDone">Done</button></div>
+</div></div>
+
+<div class="modal" id="boothModal"><div class="box booth-box">
+  <div class="booth-stage"><video id="boothVideo" autoplay playsinline muted></video><div class="booth-count" id="boothCount"></div><div class="booth-flash" id="boothFlash"></div></div>
+  <div class="filters" id="boothFilters"></div>
+  <button class="shutter" id="boothShoot" aria-label="Take photo"></button>
+  <div class="shots" id="boothShots"></div>
+  <div class="actions" style="margin-top:0"><span style="color:var(--muted);font-size:13px;margin-right:auto">Photos are added to the photo frame.</span><button class="btn" id="boothClose">Done</button></div>
 </div></div>
 
 <div class="lock" id="lock" role="dialog" aria-label="Enter PIN">
@@ -530,7 +740,10 @@ class DemoClient {
       E("switch.coffee_maker","off",{friendly_name:"Coffee Maker"}),
       E("switch.tv_plug","on",{friendly_name:"TV Plug"}),
       E("fan.bedroom_fan","off",{friendly_name:"Bedroom Fan"}),
-      E("climate.thermostat","heat",{friendly_name:"Thermostat",current_temperature:20.5,temperature:21,unit:"°C"}),
+      E("climate.living_room_ac","cool",{friendly_name:"Living Room AC",current_temperature:26.4,temperature:24,current_humidity:52,hvac_modes:["off","cool","heat","dry","fan_only","auto"],fan_modes:["auto","low","medium","high"],fan_mode:"auto",min_temp:16,max_temp:30,target_temp_step:.5}),
+      E("climate.bedroom_ac","off",{friendly_name:"Bedroom AC",current_temperature:23.1,temperature:22,current_humidity:48,hvac_modes:["off","cool","heat","dry","fan_only","auto"],fan_modes:["auto","low","medium","high"],fan_mode:"low",min_temp:16,max_temp:30,target_temp_step:.5,last_on:"cool"}),
+      E("climate.office_ac","cool",{friendly_name:"Office AC",current_temperature:25.0,temperature:23,current_humidity:50,hvac_modes:["off","cool","heat","dry","fan_only","auto"],fan_modes:["auto","low","medium","high"],fan_mode:"high",min_temp:16,max_temp:30,target_temp_step:.5}),
+      E("climate.kids_room_ac","dry",{friendly_name:"Kids Room AC",current_temperature:24.2,temperature:25,current_humidity:61,hvac_modes:["off","cool","heat","dry","fan_only","auto"],fan_modes:["auto","low","medium","high"],fan_mode:"medium",min_temp:16,max_temp:30,target_temp_step:.5}),
       E("lock.front_door","locked",{friendly_name:"Front Door Lock"}),
       E("cover.garage_door","closed",{friendly_name:"Garage Door"}),
       E("media_player.living_room_speaker","playing",{friendly_name:"Living Room Speaker",media_title:"Morning Jazz",volume_level:.35}),
@@ -551,7 +764,7 @@ class DemoClient {
       E("calendar.work","off",{friendly_name:"Work"})
     ];
     const areaOf = {living_room:"Living Room",kitchen:"Kitchen",bedroom:"Bedroom",porch:"Outside",coffee_maker:"Kitchen",tv_plug:"Living Room",
-      bedroom_fan:"Bedroom",thermostat:"Hallway",front_door:"Entrance",garage_door:"Garage",living_room_speaker:"Living Room",robot:"Hallway",
+      bedroom_fan:"Bedroom",living_room_ac:"Living Room",bedroom_ac:"Bedroom",office_ac:"Office",kids_room_ac:"Kids Room",front_door:"Entrance",garage_door:"Garage",living_room_speaker:"Living Room",robot:"Hallway",
       living_room_temperature:"Living Room",outdoor_humidity:"Outside",hall_motion:"Hallway",backyard:"Outside",garage:"Garage"};
     this.areaMap = {}; for (const s of this.states){ const k = s.entity_id.split(".")[1]; if (areaOf[k]) this.areaMap[s.entity_id] = areaOf[k]; }
   }
@@ -569,6 +782,14 @@ class DemoClient {
     for (const id of [].concat(ids || [])){
       const e = this.states.find(s => s.entity_id === id); if (!e) continue;
       const on = e.state === "on";
+      if (domainOf(id) === "climate"){
+        if (service === "turn_off") this._set(id, "off", {last_on: e.state !== "off" ? e.state : e.attributes.last_on});
+        else if (service === "turn_on") this._set(id, e.attributes.last_on || "cool");
+        else if (service === "set_hvac_mode") this._set(id, data.hvac_mode, data.hvac_mode === "off" ? {last_on:e.state} : {});
+        else if (service === "set_fan_mode") this._set(id, e.state, {fan_mode:data.fan_mode});
+        else if (service === "set_temperature") this._set(id, e.state, {temperature:data.temperature});
+        continue;
+      }
       if (service === "toggle") this._set(id, on ? "off" : "on", domainOf(id) === "light" ? {brightness: on ? 0 : 255} : {});
       else if (service === "turn_on") this._set(id, domainOf(id) === "scene" ? "scening" : "on", data.brightness != null ? {brightness:data.brightness} : (domainOf(id)==="light" && !on ? {brightness:255} : {}));
       else if (service === "turn_off") this._set(id, "off", domainOf(id)==="light" ? {brightness:0} : {});
@@ -670,22 +891,24 @@ async function loadRegistries(){
   }catch{ /* registries need an admin token; grouping by room is skipped otherwise */ }
 }
 
-let renderQueued = false, camsDirty = false, weatherDirty = false;
+let renderQueued = false, camsDirty = false, weatherDirty = false, acDirty = false;
 function scheduleRender(id){
   if (id.startsWith("camera.")) camsDirty = true;
   if (id.startsWith("weather.")) weatherDirty = true;
+  if (id.startsWith("climate.")) acDirty = true;
   if (renderQueued) return; renderQueued = true;
   requestAnimationFrame(() => {
     renderQueued = false; renderDevices();
     if (camsDirty){ camsDirty = false; renderCams(); }
     if (weatherDirty){ weatherDirty = false; renderWeather(); }
+    if (acDirty){ acDirty = false; renderAC(); }
   });
 }
 
-function renderAll(){ fillSettingsLists(); renderDevices(); renderCams(); renderWeather(); loadCalendar(); }
+function renderAll(){ fillSettingsLists(); renderDevices(); renderCams(); renderWeather(); loadCalendar(); $("#acBadge").textContent = climates().length || ""; renderAC(); photosLoaded = false; if (currentView === "photos") startPhotos(); }
 
 /* ---------- tabs ---------- */
-const VIEW_ORDER = ["home", "devices", "cams", "cal", "notes"];
+const VIEW_ORDER = ["home", "devices", "ac", "cams", "cal", "photos", "draw", "notes"];
 function moveTabIndicator(){
   const t = document.querySelector(".tab.on"), ind = $("#tabInd"); if (!t) return;
   ind.style.left = t.offsetLeft + "px"; ind.style.width = t.offsetWidth + "px";
@@ -706,6 +929,9 @@ function showView(v){
   if (v === "devices" || v === "home") renderDevices();
   if (v === "cams") layoutCams();
   if (v === "cal") renderCalGrid();
+  if (v === "ac") renderAC();
+  if (v === "draw") initBoard();
+  if (v === "photos") startPhotos(); else stopPhotos();
 }
 // On phones, notes move from Home into their own tab so nothing has to scroll.
 const phoneMQ = matchMedia("(max-width:640px)");
@@ -976,7 +1202,7 @@ document.addEventListener("pointerdown", ev => {
 $("#hideUnavail").addEventListener("change", renderDevices);
 
 let resizeT;
-window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { renderDevices(); layoutCams(); moveTabIndicator(); }, 120); });
+window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { renderDevices(); layoutCams(); layoutAC(); moveTabIndicator(); }, 120); });
 
 /* ---------- cameras ---------- */
 const camStreams = store.get("camStreams", true);
@@ -1140,37 +1366,590 @@ $("#calNext").onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); load
 $("#calToday").onclick = () => { calMonth = new Date(); calMonth.setDate(1); selDay = ymd(new Date()); loadCalendar(); };
 setInterval(() => loadCalendar(), 10 * 60 * 1000);
 
-/* ---------- notes (stored in this browser) ---------- */
+/* ---------- browser storage for larger things (handwriting, drawing board, photos) ---------- */
+const idb = (() => {
+  let dbp;
+  const open = () => dbp ||= new Promise((res, rej) => {
+    const r = indexedDB.open("home-dashboard", 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore("kv"); r.result.createObjectStore("photos", {keyPath:"id"}); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const run = async (name, mode, fn) => {
+    const db = await open();
+    return new Promise((res, rej) => {
+      const t = db.transaction(name, mode), req = fn(t.objectStore(name));
+      t.oncomplete = () => res(req?.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    });
+  };
+  const safe = p => p.catch(err => { console.warn("Storage:", err); toast("Couldn't save in this browser: " + (err?.message || err)); });
+  return {
+    get: k => run("kv", "readonly", s => s.get(k)).catch(() => undefined),
+    set: (k, v) => safe(run("kv", "readwrite", s => s.put(v, k))),
+    del: k => safe(run("kv", "readwrite", s => s.delete(k))),
+    photos: () => run("photos", "readonly", s => s.getAll()).catch(() => []),
+    putPhoto: p => safe(run("photos", "readwrite", s => s.put(p))),
+    delPhoto: id => safe(run("photos", "readwrite", s => s.delete(id)))
+  };
+})();
+
+/* ---------- sketch pad: shared by handwritten notes and the drawing board ---------- */
+class SketchPad {
+  constructor(canvas){
+    this.c = canvas; this.ctx = canvas.getContext("2d", {willReadFrequently:true});
+    this.color = "#1d1d1f"; this.size = 4; this.tool = "pen";
+    this.undoStack = []; this.redoStack = []; this.dirty = false; this.dpr = 1;
+    canvas.style.touchAction = "none";
+    new ResizeObserver(() => this.resize()).observe(canvas);
+    canvas.addEventListener("pointerdown", e => this.down(e));
+    canvas.addEventListener("pointermove", e => this.move(e));
+    for (const t of ["pointerup", "pointercancel"]) canvas.addEventListener(t, e => this.up(e));
+  }
+  resize(){
+    const r = this.c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+    if (!w || !h || (w === this.c.width && h === this.c.height)) return;
+    let old = null;
+    if (this.c.width && this.dirty){ old = document.createElement("canvas"); old.width = this.c.width; old.height = this.c.height; old.getContext("2d").drawImage(this.c, 0, 0); }
+    const oldDpr = this.dpr;
+    this.c.width = w; this.c.height = h; this.dpr = dpr;
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (old) this.ctx.drawImage(old, 0, 0, old.width / oldDpr, old.height / oldDpr);
+    if (this.pending){ const p = this.pending; this.pending = null; this.load(p); }
+  }
+  snap(){ return this.ctx.getImageData(0, 0, this.c.width, this.c.height); }
+  restore(img){ this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.putImageData(img, 0, 0); this.ctx.restore(); }
+  pt(e){ const r = this.c.getBoundingClientRect(); return {x:e.clientX - r.left, y:e.clientY - r.top, p:e.pointerType === "pen" ? (e.pressure || .5) : .5}; }
+  down(e){
+    if (e.button > 0) return;
+    e.preventDefault(); this.c.setPointerCapture(e.pointerId);
+    this.undoStack.push(this.snap()); if (this.undoStack.length > 30) this.undoStack.shift(); this.redoStack = [];
+    this.drawing = true; this.last = this.pt(e); this.mid = this.last;
+    const ctx = this.ctx;
+    ctx.globalCompositeOperation = this.tool === "eraser" ? "destination-out" : "source-over";
+    ctx.globalAlpha = this.tool === "marker" ? .35 : 1;
+    ctx.strokeStyle = this.color; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    // A dot for a single tap.
+    ctx.beginPath(); ctx.fillStyle = this.color; ctx.arc(this.last.x, this.last.y, this.width(this.last) / 2, 0, Math.PI * 2);
+    if (this.tool !== "marker") ctx.fill();
+  }
+  width(p){ const base = this.tool === "eraser" ? this.size * 4 : this.tool === "marker" ? this.size * 3 : this.size; return base * (p.p * 1.2 + .4); }
+  move(e){
+    if (!this.drawing) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of (evs.length ? evs : [e])){
+      const p = this.pt(ev), m = {x:(this.last.x + p.x) / 2, y:(this.last.y + p.y) / 2};
+      const ctx = this.ctx;
+      ctx.lineWidth = this.width(p);
+      ctx.beginPath(); ctx.moveTo(this.mid.x, this.mid.y); ctx.quadraticCurveTo(this.last.x, this.last.y, m.x, m.y); ctx.stroke();
+      this.last = p; this.mid = m;
+    }
+  }
+  up(){
+    if (!this.drawing) return;
+    this.drawing = false; this.ctx.globalAlpha = 1; this.ctx.globalCompositeOperation = "source-over";
+    this.dirty = true; this.onchange?.();
+  }
+  undo(){ if (!this.undoStack.length) return; this.redoStack.push(this.snap()); this.restore(this.undoStack.pop()); this.dirty = true; this.onchange?.(); }
+  redo(){ if (!this.redoStack.length) return; this.undoStack.push(this.snap()); this.restore(this.redoStack.pop()); this.dirty = true; this.onchange?.(); }
+  clear(record = true){
+    if (record){ this.undoStack.push(this.snap()); this.redoStack = []; }
+    this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.clearRect(0, 0, this.c.width, this.c.height); this.ctx.restore();
+    this.dirty = record; if (record) this.onchange?.();
+  }
+  reset(){ this.clear(false); this.undoStack = []; this.redoStack = []; this.dirty = false; }
+  load(src){
+    if (!this.c.width){ this.pending = src; return Promise.resolve(); }
+    return new Promise(res => {
+      const img = new Image();
+      img.onload = () => {
+        const w = this.c.width / this.dpr, h = this.c.height / this.dpr, s = Math.min(1, w / img.width, h / img.height);
+        this.ctx.drawImage(img, 0, 0, img.width * s, img.height * s); this.dirty = true; res();
+      };
+      img.onerror = res; img.src = src;
+    });
+  }
+  // Export, optionally cropped to the drawn area and over a background colour.
+  toDataURL(bg = null, crop = false){
+    let sx = 0, sy = 0, sw = this.c.width, sh = this.c.height;
+    if (crop){
+      const d = this.snap().data; let minX = sw, minY = sh, maxX = -1, maxY = -1;
+      for (let y = 0; y < sh; y += 2) for (let x = 0; x < sw; x += 2) if (d[(y * sw + x) * 4 + 3] > 8){ if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+      if (maxX < 0) return null;
+      const pad = 16 * this.dpr; sx = Math.max(0, minX - pad); sy = Math.max(0, minY - pad);
+      sw = Math.min(this.c.width, maxX + pad) - sx; sh = Math.min(this.c.height, maxY + pad) - sy;
+    }
+    // Keep stored images modest in size.
+    const scale = Math.min(1, 1400 / Math.max(sw, sh));
+    const out = document.createElement("canvas"); out.width = Math.round(sw * scale); out.height = Math.round(sh * scale);
+    const o = out.getContext("2d");
+    if (bg){ o.fillStyle = bg; o.fillRect(0, 0, out.width, out.height); }
+    o.drawImage(this.c, sx, sy, sw, sh, 0, 0, out.width, out.height);
+    return out.toDataURL("image/png");
+  }
+}
+const INK_COLORS = ["#1d1d1f", "#e5484d", "#f5a524", "#30a46c", "#0090ff", "#8e4ec6", "#ffffff"];
+function buildSketchTools(el, pad, extra = ""){
+  const sizes = [2, 4, 8, 16];
+  const draw = () => {
+    el.innerHTML = `<div class="grp">${[["pen","✏️","Pen"],["marker","🖍️","Highlighter"],["eraser","🧽","Eraser"]].map(([t, i, l]) => `<button data-tool="${t}" class="${pad.tool === t ? "on" : ""}" title="${l}" aria-label="${l}">${i}</button>`).join("")}</div>
+      <div class="grp">${sizes.map(s => `<button class="sz ${pad.size === s ? "on" : ""}" data-size="${s}" title="Size ${s}" aria-label="Size ${s}"><i style="width:${Math.min(s + 3, 18)}px;height:${Math.min(s + 3, 18)}px"></i></button>`).join("")}</div>
+      <div class="grp">${INK_COLORS.map(c => `<button class="sw ${pad.color === c ? "on" : ""}" data-color="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join("")}<input type="color" value="${pad.color}" aria-label="Custom colour"></div>
+      <div class="grp"><button data-act="undo" title="Undo" aria-label="Undo">↶</button><button data-act="redo" title="Redo" aria-label="Redo">↷</button><button data-act="clear" title="Clear" aria-label="Clear">🗑️</button></div>${extra}`;
+  };
+  el.addEventListener("click", ev => {
+    const b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.tool){ pad.tool = b.dataset.tool; draw(); }
+    else if (b.dataset.size){ pad.size = +b.dataset.size; draw(); }
+    else if (b.dataset.color){ pad.color = b.dataset.color; if (pad.tool === "eraser") pad.tool = "pen"; draw(); }
+    else if (b.dataset.act === "undo") pad.undo();
+    else if (b.dataset.act === "redo") pad.redo();
+    else if (b.dataset.act === "clear") pad.clear();
+  });
+  el.addEventListener("input", ev => { if (ev.target.type === "color"){ pad.color = ev.target.value; if (pad.tool === "eraser") pad.tool = "pen"; } });
+  el.addEventListener("change", ev => { if (ev.target.type === "color") draw(); });
+  draw();
+  return draw;
+}
+
+/* ---------- notes: list on Home, each note opens in a pop-up with typing or handwriting ---------- */
 let notes = store.get("notes", [
-  {id:1, text:"Welcome! Notes are saved in this browser.", done:false},
+  {id:1, text:"Welcome! Tap a note to open it. Use ✍️ to write by hand.", done:false},
   {id:2, text:"Tap the microphone and say \"turn on the living room lights\".", done:false}
 ]);
 const NOTE_COLORS = ["#f5a524", "#4f8cff", "#3ecf8e", "#c879ff", "#ff6b8a"];
+const inkCache = {};   // note id -> data URL of its handwriting
 function saveNotes(){ store.set("notes", notes); }
 function renderNotes(){
-  $("#notes").innerHTML = notes.length ? notes.map((n, i) => `<div class="note ${n.done ? "done" : ""}" data-id="${n.id}" style="border-left-color:${NOTE_COLORS[i % NOTE_COLORS.length]}">
+  $("#notes").innerHTML = notes.length ? notes.map((n, i) => `<div class="note ${n.done ? "done" : ""}" data-id="${n.id}" style="border-left-color:${n.color || NOTE_COLORS[i % NOTE_COLORS.length]}">
     <input type="checkbox" ${n.done ? "checked" : ""} aria-label="Done">
-    <div class="txt" contenteditable="true" spellcheck="false">${esc(n.text)}</div>
+    <div class="body" role="button" tabindex="0" title="Open note">${n.text ? `<div class="txt">${esc(n.text)}</div>` : ""}${n.ink && inkCache[n.id] ? `<img class="ink-thumb" alt="Handwritten note" src="${inkCache[n.id]}">` : n.ink ? `<div class="txt" style="color:var(--muted)">✍️ Handwritten note</div>` : ""}</div>
     <button data-del title="Delete" aria-label="Delete"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>`).join("")
     : `<div class="empty">No notes yet.</div>`;
 }
 function addNote(text){ text = text.trim(); if (!text) return; notes.unshift({id:Date.now(), text, done:false}); saveNotes(); renderNotes(); }
-$("#noteForm").addEventListener("submit", ev => { ev.preventDefault(); addNote($("#noteInput").value); $("#noteInput").value = ""; });
+function deleteNote(id){ const n = notes.find(x => x.id === id); notes = notes.filter(x => x.id !== id); if (n?.ink){ idb.del("ink:" + id); delete inkCache[id]; } saveNotes(); renderNotes(); }
+(async () => {
+  for (const n of notes) if (n.ink){ const d = await idb.get("ink:" + n.id); if (d) inkCache[n.id] = d; }
+  renderNotes();
+})();
+
+let notePad = null, editing = null, noteKind = "text", noteColor = null;
+function ensureNotePad(){ if (!notePad){ notePad = new SketchPad($("#noteInk")); buildSketchTools($("#noteInkTools"), notePad); } }
+function setNoteKind(k){
+  noteKind = k; ensureNotePad();
+  document.querySelectorAll("#noteKind button").forEach(b => b.classList.toggle("on", b.dataset.k === k));
+  $("#noteText").hidden = k !== "text"; $("#noteInkWrap").hidden = k !== "ink";
+  if (k === "ink") requestAnimationFrame(() => notePad.resize()); else $("#noteText").focus();
+}
+function openNote(id, kind){
+  const n = id ? notes.find(x => x.id === id) : null;
+  editing = n ? n.id : null;
+  noteColor = n?.color || NOTE_COLORS[notes.length % NOTE_COLORS.length];
+  $("#noteColors").innerHTML = NOTE_COLORS.map(c => `<i data-c="${c}" class="${c === noteColor ? "on" : ""}" style="background:${c}"></i>`).join("");
+  $("#noteText").value = n?.text || "";
+  $("#noteDelete").hidden = !n;
+  $("#noteModal").classList.add("open");
+  ensureNotePad(); notePad.reset();
+  setNoteKind(kind || (n?.ink && !n.text ? "ink" : "text"));
+  if (n?.ink && inkCache[n.id]) notePad.load(inkCache[n.id]).then(() => { if (notePad.c.width) notePad.dirty = false; });
+}
+function closeNote(){ $("#noteModal").classList.remove("open"); editing = null; }
+async function saveNote(){
+  const text = $("#noteText").value.trim();
+  let n = editing ? notes.find(x => x.id === editing) : null;
+  const inkChanged = notePad && notePad.dirty;
+  const ink = inkChanged ? notePad.toDataURL(null, true) : null;
+  const keepsInk = n?.ink && !inkChanged;
+  if (!text && !ink && !keepsInk){ if (n) deleteNote(n.id); closeNote(); return; }
+  if (!n){ n = {id:Date.now(), done:false}; notes.unshift(n); }
+  n.text = text; n.color = noteColor;
+  if (inkChanged){
+    if (ink){ n.ink = true; inkCache[n.id] = ink; await idb.set("ink:" + n.id, ink); }
+    else { n.ink = false; delete inkCache[n.id]; idb.del("ink:" + n.id); }
+  }
+  saveNotes(); renderNotes(); closeNote();
+}
+$("#noteForm").addEventListener("submit", ev => { ev.preventDefault(); const v = $("#noteInput").value.trim(); if (v) addNote(v); else openNote(null, "text"); $("#noteInput").value = ""; });
 $("#notes").addEventListener("click", ev => {
   const n = ev.target.closest(".note"); if (!n) return; const id = +n.dataset.id;
-  if (ev.target.closest("[data-del]")){ notes = notes.filter(x => x.id !== id); saveNotes(); renderNotes(); }
+  if (ev.target.closest("[data-del]")) deleteNote(id);
+  else if (ev.target.closest(".body")) openNote(id);
 });
+$("#notes").addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.classList.contains("body")) openNote(+ev.target.closest(".note").dataset.id); });
 $("#notes").addEventListener("change", ev => {
   const n = ev.target.closest(".note"); const note = notes.find(x => x.id === +n.dataset.id);
   note.done = ev.target.checked; saveNotes(); renderNotes();
 });
-$("#notes").addEventListener("focusout", ev => {
-  if (!ev.target.classList.contains("txt")) return;
-  const note = notes.find(x => x.id === +ev.target.closest(".note").dataset.id);
-  const t = ev.target.innerText.trim(); if (!t){ notes = notes.filter(x => x !== note); renderNotes(); } else note.text = t; saveNotes();
+$("#noteKind").addEventListener("click", ev => { const b = ev.target.closest("button"); if (b) setNoteKind(b.dataset.k); });
+$("#noteColors").addEventListener("click", ev => { const i = ev.target.closest("i"); if (!i) return; noteColor = i.dataset.c; $("#noteColors").querySelectorAll("i").forEach(x => x.classList.toggle("on", x === i)); });
+$("#noteSave").onclick = saveNote;
+$("#noteCancel").onclick = closeNote;
+$("#noteDelete").onclick = () => { if (editing) deleteNote(editing); closeNote(); };
+$("#noteModal").addEventListener("click", ev => { if (ev.target.id === "noteModal") closeNote(); });
+$("#noteHand").onclick = () => openNote(null, "ink");
+$("#clearDone").onclick = () => { for (const n of notes.filter(n => n.done)) deleteNote(n.id); };
+
+/* ---------- drawing board ---------- */
+let boardPad = null, boardSaveT;
+const BOARD_BGS = {paper:["📄 Paper", null], grid:["▦ Grid", null], chalk:["🟩 Chalkboard", "#1f3a2e"]};
+function initBoard(){
+  if (boardPad) return;
+  const c = $("#board");
+  boardPad = new SketchPad(c);
+  let bg = store.get("boardBg", "paper");
+  const applyBg = () => { c.className = "board " + bg; if (bg === "chalk" && boardPad.color === "#1d1d1f") boardPad.color = "#ffffff"; if (bg !== "chalk" && boardPad.color === "#ffffff") boardPad.color = "#1d1d1f"; };
+  const extra = `<div class="grp">${Object.entries(BOARD_BGS).map(([k, [l]]) => `<button data-bg="${k}" class="${k === bg ? "on" : ""}" style="font-size:13px">${l}</button>`).join("")}</div>
+    <span class="spacer"></span><div class="grp"><button data-save="note" style="font-size:13px">📝 Save as note</button><button data-save="png" style="font-size:13px">⬇️ Download</button></div>`;
+  applyBg();
+  const redraw = buildSketchTools($("#boardTools"), boardPad, extra);
+  // The toolbar re-renders on tool changes, so its "extra" buttons keep working through delegation.
+  $("#boardTools").addEventListener("click", async ev => {
+    const b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.bg){ bg = b.dataset.bg; store.set("boardBg", bg); applyBg(); redraw(); }
+    if (b.dataset.save === "png"){
+      const url = boardPad.toDataURL(bg === "chalk" ? "#1f3a2e" : "#fdfdfb");
+      const a = document.createElement("a"); a.href = url; a.download = `drawing-${ymd(new Date())}.png`; a.click();
+    }
+    if (b.dataset.save === "note"){
+      const url = boardPad.toDataURL(bg === "chalk" ? "#1f3a2e" : null, true);
+      if (!url) return toast("The board is empty.");
+      const n = {id:Date.now(), text:"", done:false, ink:true}; notes.unshift(n); inkCache[n.id] = url;
+      await idb.set("ink:" + n.id, url); saveNotes(); renderNotes(); toast("Saved to notes.");
+    }
+  });
+  // Autosave the board so it survives a reload.
+  boardPad.onchange = () => { clearTimeout(boardSaveT); boardSaveT = setTimeout(() => idb.set("board", boardPad.dirty ? boardPad.toDataURL() : null), 800); };
+  idb.get("board").then(d => { if (d) boardPad.load(d); });
+}
+
+/* ---------- central AC control ---------- */
+const MODE_META = {off:["⏻","Off","#8b94a3"], cool:["❄️","Cool","#4f8cff"], heat:["🔥","Heat","#ff7a3d"], heat_cool:["🌗","Heat/Cool","#c879ff"],
+  auto:["♻️","Auto","#3ecf8e"], dry:["💧","Dry","#2ec5d3"], fan_only:["🌀","Fan","#a3aab5"]};
+const acPending = {}, acTimers = {};
+let acAll = store.get("acAll", 24);
+const climates = () => [...states.values()].filter(e => domainOf(e.entity_id) === "climate" && !hiddenEntities.has(e.entity_id) && e.state !== "unavailable")
+  .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+const acOn = e => e.state !== "off" && e.state !== "unavailable";
+function zoneHtml(e){
+  const a = e.attributes, on = acOn(e), m = MODE_META[e.state] || MODE_META.auto;
+  const min = a.min_temp ?? 16, max = a.max_temp ?? 30;
+  const tgt = acPending[e.entity_id] ?? a.temperature;
+  const frac = tgt == null ? 0 : Math.min(1, Math.max(0, (tgt - min) / (max - min)));
+  const modes = a.hvac_modes || ["off", "cool", "heat"];
+  const room = areaOfEntity[e.entity_id];
+  return `<div class="zone ${on ? "on" : ""}" data-id="${esc(e.entity_id)}" style="--mc:${m[2]}">
+    <div class="zh"><span style="font-size:22px">${m[0]}</span>
+      <div style="flex:1;min-width:0"><div class="nm">${esc(nameOf(e))}</div><div class="cur">${room ? esc(room) + " · " : ""}${esc(m[1])}${a.current_humidity != null ? ` · ${esc(a.current_humidity)}% humidity` : ""}</div></div>
+      <button class="pw" data-ac="power" aria-label="${on ? "Turn off" : "Turn on"}"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button></div>
+    <div class="dial">
+      <button class="btn adj" data-ac="down" aria-label="Lower temperature">−</button>
+      <div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="42" pathLength="100" fill="none" stroke="var(--line)" stroke-width="7" stroke-linecap="round" stroke-dasharray="75 100" transform="rotate(135 50 50)"/>
+        <circle class="val" cx="50" cy="50" r="42" pathLength="100" fill="none" stroke="${on ? "var(--mc)" : "var(--muted)"}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(75 * frac).toFixed(1)} 100" transform="rotate(135 50 50)"/></svg>
+        <div><div class="tgt">${tgt != null ? esc(tgt) + "°" : "–"}</div><div class="now">Now ${a.current_temperature != null ? esc(a.current_temperature) + "°" : "–"}</div></div></div>
+      <button class="btn adj" data-ac="up" aria-label="Raise temperature">+</button>
+    </div>
+    <div class="modes">${modes.map(md => `<button data-ac="mode" data-v="${esc(md)}" class="${e.state === md ? "on" : ""}" title="${esc(MODE_META[md]?.[1] || md)}">${MODE_META[md]?.[0] || ""}<span class="ml"> ${esc(MODE_META[md]?.[1] || md)}</span></button>`).join("")}</div>
+    ${a.fan_modes?.length ? `<div class="fans"><span class="lbl">Fan</span>${a.fan_modes.map(f => `<button data-ac="fan" data-v="${esc(f)}" class="${a.fan_mode === f ? "on" : ""}">${esc(cap(f))}</button>`).join("")}</div>` : ""}
+  </div>`;
+}
+function renderAC(){
+  if (currentView !== "ac") return;
+  const zs = climates();
+  $("#acBadge").textContent = zs.length || "";
+  if (!zs.length){ $("#acMaster").hidden = true; $("#acGrid").innerHTML = `<div class="empty">No air conditioners or thermostats (climate entities) found in Home Assistant.</div>`; return; }
+  $("#acMaster").hidden = false;
+  const on = zs.filter(acOn), temps = zs.map(z => z.attributes.current_temperature).filter(t => t != null);
+  const avg = temps.length ? (temps.reduce((a, b) => a + b, 0) / temps.length).toFixed(1) : "–";
+  const allModes = [...new Set(zs.flatMap(z => z.attributes.hvac_modes || []))].filter(m => ["cool", "heat", "auto", "dry", "fan_only"].includes(m));
+  $("#acMaster").innerHTML = `<div class="sum">${on.length} of ${zs.length} zones on<small>Average indoor ${avg}°</small></div>
+    <div class="ac-set"><button class="btn sm" data-acm="down" aria-label="Lower">−</button><b>${acAll}°</b><button class="btn sm" data-acm="up" aria-label="Raise">+</button><button class="btn sm primary" data-acm="setall">Set all</button></div>
+    ${allModes.map(m => `<button class="btn sm" data-acm="mode" data-v="${m}">${MODE_META[m][0]} All ${MODE_META[m][1].toLowerCase()}</button>`).join("")}
+    <button class="btn sm" data-acm="off">⏻ All off</button>`;
+  // Don't rebuild a zone while its temperature is being adjusted (keeps taps responsive).
+  const grid = $("#acGrid");
+  if (grid.children.length === zs.length && [...grid.children].every((c, i) => c.dataset.id === zs[i].entity_id)){
+    zs.forEach((z, i) => { const html = zoneHtml(z); if (grid.children[i].dataset.h !== html){ const t = document.createElement("template"); t.innerHTML = html; const el = t.content.firstElementChild; el.dataset.h = html; el.style.animation = "none"; grid.replaceChild(el, grid.children[i]); } });
+  } else {
+    grid.innerHTML = zs.map(zoneHtml).join("");
+    [...grid.children].forEach((c, i) => { c.dataset.h = zoneHtml(zs[i]); c.style.setProperty("--i", i * 2); c.style.animation = "tileIn .45s cubic-bezier(.2,.8,.2,1) both"; c.style.animationDelay = `${i * 50}ms`; });
+  }
+  layoutAC();
+}
+function layoutAC(){
+  const el = $("#acGrid"), n = el.querySelectorAll(".zone").length; if (!n) return;
+  const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
+  let best = {cols:1, h:0};
+  for (let cols = 1; cols <= n; cols++){
+    const rows = Math.ceil(n / cols), cw = (W - (cols - 1) * 10) / cols, ch = (H - (rows - 1) * 10) / rows;
+    if (cw < 230) break;
+    const h = Math.min(ch, cw * 1.25);
+    if (h > best.h) best = {cols, h};
+  }
+  const rows = Math.ceil(n / best.cols);
+  el.style.gridTemplateColumns = `repeat(${best.cols}, minmax(0,1fr))`;
+  // Too many zones to fit: keep cards a usable size and let this panel scroll.
+  el.style.gridTemplateRows = best.h < 290 ? `repeat(${rows}, 300px)` : `repeat(${rows}, minmax(0,1fr))`;
+}
+async function acCall(service, ids, data){ try{ await ha.callService("climate", service, ids, data); }catch(err){ toast("AC: " + err.message); } }
+$("#acGrid").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-ac]"); if (!b) return;
+  const id = b.closest(".zone").dataset.id, e = states.get(id), a = e.attributes;
+  const act = b.dataset.ac;
+  if (act === "power") return acCall(acOn(e) ? "turn_off" : "turn_on", id);
+  if (act === "mode") return acCall("set_hvac_mode", id, {hvac_mode:b.dataset.v});
+  if (act === "fan") return acCall("set_fan_mode", id, {fan_mode:b.dataset.v});
+  if (act === "up" || act === "down"){
+    const step = a.target_temp_step || (/F/.test(a.temperature_unit || haConfig?.unit_system?.temperature || "") ? 1 : .5);
+    const cur = acPending[id] ?? a.temperature ?? acAll;
+    acPending[id] = Math.min(a.max_temp ?? 30, Math.max(a.min_temp ?? 16, Math.round((cur + (act === "up" ? step : -step)) * 10) / 10));
+    renderAC();
+    // Wait until taps stop, then send one update.
+    clearTimeout(acTimers[id]);
+    acTimers[id] = setTimeout(async () => { const t = acPending[id]; await acCall("set_temperature", id, {temperature:t}); setTimeout(() => { if (acPending[id] === t){ delete acPending[id]; renderAC(); } }, 1500); }, 700);
+  }
 });
-$("#clearDone").onclick = () => { notes = notes.filter(n => !n.done); saveNotes(); renderNotes(); };
-renderNotes();
+$("#acMaster").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-acm]"); if (!b) return;
+  const zs = climates(), ids = zs.map(z => z.entity_id);
+  switch (b.dataset.acm){
+    case "up": case "down": acAll = Math.min(30, Math.max(16, acAll + (b.dataset.acm === "up" ? .5 : -.5))); store.set("acAll", acAll); renderAC(); break;
+    case "setall": {
+      const on = zs.filter(acOn).map(z => z.entity_id);
+      acCall("set_temperature", on.length ? on : ids, {temperature:acAll});
+      toast(on.length ? `Setting ${on.length} running zone${on.length === 1 ? "" : "s"} to ${acAll}°` : `Setting all zones to ${acAll}°`); break;
+    }
+    case "mode": acCall("set_hvac_mode", zs.filter(z => (z.attributes.hvac_modes || []).includes(b.dataset.v)).map(z => z.entity_id), {hvac_mode:b.dataset.v}); break;
+    case "off": acCall("turn_off", zs.filter(acOn).map(z => z.entity_id)); break;
+  }
+});
+
+/* ---------- photo frame ---------- */
+const photoCfg = Object.assign({ha:true, google:true, device:true, haFolder:"", interval:8, shuffle:true, fit:false, idle:0, gClientId:""}, store.get("photoCfg", {}));
+let photoList = [], photoIdx = -1, photoTimer = null, photoPlaying = true, photoFront = "A", photoObjUrl = {A:null, B:null}, photosLoaded = false;
+const DEMO_PHOTOS = [
+  ["Sunset over the bay", "#ff7e5f", "#feb47b", "#2b1b3d"], ["Mountain morning", "#89f7fe", "#66a6ff", "#1c3b5a"],
+  ["Forest walk", "#a8e063", "#56ab2f", "#163020"], ["Lavender fields", "#e0c3fc", "#8ec5fc", "#3b2a55"], ["Desert dunes", "#f6d365", "#fda085", "#5a3218"]
+].map(([title, a, b, c], i) => ({kind:"url", title, url:"data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="1600" height="900" fill="url(#s)"/><circle cx="${400 + i * 220}" cy="${330 - i * 20}" r="${80 + i * 10}" fill="#fff" opacity=".55"/><path d="M0 ${620 - i * 15} L${260 + i * 40} ${430 + i * 10} L${560 + i * 20} ${560} L${900 - i * 30} ${380 + i * 15} L1250 ${540 - i * 10} L1600 ${420} L1600 900 L0 900Z" fill="${c}" opacity=".85"/><path d="M0 760 L400 640 L820 740 L1200 650 L1600 720 L1600 900 L0 900Z" fill="${c}"/></svg>`)}));
+
+async function crawlHaMedia(root, max = 800){
+  const out = [], queue = [{id:root, depth:0}];
+  while (queue.length && out.length < max){
+    const {id, depth} = queue.shift();
+    let node; try{ node = await ha.send({type:"media_source/browse_media", media_content_id:id}); }catch{ continue; }
+    for (const ch of node.children || []){
+      if (ch.media_class === "image" || /^image\//.test(ch.media_content_type || "")) out.push({kind:"ha", id:ch.media_content_id, title:ch.title});
+      else if (ch.can_expand && depth < 3) queue.push({id:ch.media_content_id, depth:depth + 1});
+      if (out.length >= max) break;
+    }
+  }
+  return out;
+}
+async function loadPhotos(){
+  let list = [];
+  if (photoCfg.ha && photoCfg.haFolder && ha instanceof HAClient){
+    const items = await crawlHaMedia(photoCfg.haFolder);
+    $("#haCount").textContent = `${items.length} photos found in this folder.`;
+    list.push(...items);
+  }
+  const stored = await idb.photos();
+  $("#gCount").textContent = `${stored.filter(p => p.source === "google").length} saved`;
+  $("#dCount").textContent = `${stored.filter(p => p.source === "device").length} uploaded · ${stored.filter(p => p.source === "booth").length} from the booth`;
+  for (const p of stored){
+    if ((p.source === "google" && photoCfg.google) || ((p.source === "device" || p.source === "booth") && photoCfg.device)) list.push({kind:"blob", id:p.id, title:p.name || ""});
+  }
+  if (!list.length && ha instanceof DemoClient) list = DEMO_PHOTOS.slice();
+  if (photoCfg.shuffle) for (let i = list.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  photoList = list; photoIdx = -1; photosLoaded = true;
+  $("#phEmpty").hidden = !!list.length;
+}
+async function photoUrl(item){
+  if (item.kind === "url") return item.url;
+  if (item.kind === "ha"){ const r = await ha.send({type:"media_source/resolve_media", media_content_id:item.id}); return r.url.startsWith("http") ? r.url : baseUrl() + r.url; }
+  const all = await idb.photos(); const p = all.find(x => x.id === item.id); return p ? URL.createObjectURL(p.blob) : "";
+}
+async function showPhoto(step = 1){
+  if (!photoList.length) return;
+  photoIdx = (photoIdx + step + photoList.length) % photoList.length;
+  const item = photoList[photoIdx], back = photoFront === "A" ? "B" : "A";
+  const img = $("#slide" + back), front = $("#slide" + photoFront);
+  let url; try{ url = await photoUrl(item); }catch{ url = ""; }
+  if (!url){ schedulePhoto(); return; }
+  img.onload = () => {
+    if (photoObjUrl[back]?.startsWith("blob:")) URL.revokeObjectURL(photoObjUrl[back]);
+    photoObjUrl[back] = url;
+    img.classList.toggle("fit", photoCfg.fit);
+    img.style.setProperty("--kbdur", (photoCfg.interval + 3) + "s");
+    img.style.setProperty("--kx", (Math.random() * 6 - 3).toFixed(1) + "%");
+    img.style.setProperty("--ky", (Math.random() * 6 - 3).toFixed(1) + "%");
+    img.classList.remove("kb"); void img.offsetWidth; img.classList.add("show", "kb");
+    front.classList.remove("show");
+    $("#slideBg").style.backgroundImage = photoCfg.fit ? `url("${url}")` : "none";
+    photoFront = back;
+    $("#phCap").textContent = item.title || "";
+  };
+  img.onerror = () => schedulePhoto();
+  img.src = url;
+  schedulePhoto();
+}
+function schedulePhoto(){ clearTimeout(photoTimer); if (photoPlaying && currentView === "photos") photoTimer = setTimeout(() => showPhoto(1), photoCfg.interval * 1000); }
+async function startPhotos(){ if (!photosLoaded) await loadPhotos(); if (currentView === "photos" && photoIdx < 0) showPhoto(1); else schedulePhoto(); tickPhotoClock(); }
+function stopPhotos(){ clearTimeout(photoTimer); }
+function tickPhotoClock(){
+  const n = new Date();
+  $("#phClock").textContent = n.toLocaleTimeString(undefined, {hour:"numeric", minute:"2-digit"});
+  $("#phDate").textContent = n.toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"});
+}
+setInterval(() => { if (currentView === "photos") tickPhotoClock(); }, 10000);
+// Hide the controls when nobody is touching the frame.
+let phIdleT;
+$("#view-photos").addEventListener("pointermove", () => { $("#view-photos").classList.remove("idle"); clearTimeout(phIdleT); phIdleT = setTimeout(() => $("#view-photos").classList.add("idle"), 4000); });
+$("#view-photos").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-ph]"); if (!b) return;
+  switch (b.dataset.ph){
+    case "prev": showPhoto(-1); break;
+    case "next": showPhoto(1); break;
+    case "play": photoPlaying = !photoPlaying; $("#phPlay").textContent = photoPlaying ? "❚❚" : "▶︎"; photoPlaying ? schedulePhoto() : stopPhotos(); break;
+    case "full": document.fullscreenElement ? document.exitFullscreen() : $("#view-photos").requestFullscreen?.(); break;
+    case "sources": openPhotoSources(); break;
+    case "booth": openBooth(); break;
+  }
+});
+function openPhotoSources(){
+  $("#srcHa").checked = photoCfg.ha; $("#srcGoogle").checked = photoCfg.google; $("#srcDevice").checked = photoCfg.device;
+  $("#haFolder").value = photoCfg.haFolder; $("#gClientId").value = photoCfg.gClientId;
+  $("#phInterval").value = String(photoCfg.interval); $("#phShuffle").checked = photoCfg.shuffle; $("#phFit").checked = photoCfg.fit; $("#phIdle").value = String(photoCfg.idle);
+  $("#haFolders").hidden = true; $("#gOpen").hidden = true;
+  $("#photoModal").classList.add("open");
+  idb.photos().then(all => {
+    $("#gCount").textContent = `${all.filter(p => p.source === "google").length} saved`;
+    $("#dCount").textContent = `${all.filter(p => p.source === "device").length} uploaded · ${all.filter(p => p.source === "booth").length} from the booth`;
+  });
+}
+function readPhotoForm(){
+  Object.assign(photoCfg, {ha:$("#srcHa").checked, google:$("#srcGoogle").checked, device:$("#srcDevice").checked,
+    haFolder:$("#haFolder").value.trim(), gClientId:$("#gClientId").value.trim(), interval:+$("#phInterval").value,
+    shuffle:$("#phShuffle").checked, fit:$("#phFit").checked, idle:+$("#phIdle").value});
+  store.set("photoCfg", photoCfg);
+}
+$("#phDone").onclick = async () => { readPhotoForm(); $("#photoModal").classList.remove("open"); photosLoaded = false; await loadPhotos(); if (currentView === "photos") showPhoto(1); };
+$("#photoModal").addEventListener("click", ev => { if (ev.target.id === "photoModal") $("#phDone").click(); });
+// Browse Home Assistant media folders (your NAS shows up here once added as network storage).
+async function browseHa(id){
+  const box = $("#haFolders"); box.hidden = false;
+  if (!(ha instanceof HAClient)){ box.innerHTML = `<div class="empty">Connect Home Assistant first (Settings).</div>`; return; }
+  box.innerHTML = `<div class="empty">Loading…</div>`;
+  try{
+    const node = await ha.send({type:"media_source/browse_media", media_content_id:id || undefined});
+    const dirs = (node.children || []).filter(c => c.can_expand);
+    const imgs = (node.children || []).filter(c => c.media_class === "image").length;
+    box.innerHTML = `<div class="row" style="margin:0 0 4px"><b style="flex:1">${esc(node.title || "Media")}</b>${id ? `<button class="btn sm" data-up="1">⬆ Up</button>` : ""}<button class="btn sm primary" data-use="${esc(node.media_content_id)}">Use this folder${imgs ? ` (${imgs} photos)` : ""}</button></div>` +
+      (dirs.length ? dirs.map(d => `<button data-dir="${esc(d.media_content_id)}">📁 ${esc(d.title)}</button>`).join("") : `<div class="empty">No subfolders.</div>`);
+    box.dataset.path = JSON.stringify([...(JSON.parse(box.dataset.path || "[]")), id || ""].slice(-20));
+  }catch(err){ box.innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+}
+$("#haBrowse").onclick = () => { $("#haFolders").dataset.path = "[]"; browseHa(""); };
+$("#haFolders").addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.dir) browseHa(b.dataset.dir);
+  else if (b.dataset.use){ $("#haFolder").value = b.dataset.use; $("#srcHa").checked = true; $("#haFolders").hidden = true; }
+  else if (b.dataset.up){ const path = JSON.parse($("#haFolders").dataset.path || "[]"); path.pop(); const prev = path.pop() ?? ""; $("#haFolders").dataset.path = JSON.stringify(path); browseHa(prev); }
+});
+// Uploads from this device (resized so the browser's storage isn't filled).
+async function shrinkImage(blob, max = 2560){
+  try{
+    const bmp = await createImageBitmap(blob); const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    if (s === 1 && blob.size < 3e6) return blob;
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(r, "image/jpeg", .88));
+  }catch{ return blob; }
+}
+$("#phUpload").addEventListener("change", async ev => {
+  const files = [...ev.target.files]; let n = 0;
+  for (const f of files){ await idb.putPhoto({id:"d:" + Date.now() + ":" + n, source:"device", name:f.name, blob:await shrinkImage(f), added:Date.now()}); n++; }
+  ev.target.value = ""; toast(`Added ${n} photo${n === 1 ? "" : "s"}.`); openPhotoSources();
+});
+$("#photoModal").addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-clear]"); if (!b) return;
+  const all = await idb.photos(); for (const p of all.filter(p => p.source === b.dataset.clear)) await idb.delPhoto(p.id);
+  toast("Removed."); openPhotoSources();
+});
+// Google Photos through the Picker API: you choose photos in Google Photos, the dashboard keeps copies.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const secs = (d, def) => parseFloat(String(d || "").replace("s", "")) || def;
+function loadScript(src){ return new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Couldn't load " + src)); document.head.appendChild(s); }); }
+async function googlePick(){
+  readPhotoForm();
+  if (!photoCfg.gClientId) return toast("Paste your Google OAuth client ID first (see the README).", 5000);
+  if (!window.isSecureContext) return toast("Google sign-in needs the dashboard on https:// or localhost.", 5000);
+  const btn = $("#gPick"); btn.disabled = true; btn.textContent = "Signing in…";
+  try{
+    await loadScript("https://accounts.google.com/gsi/client");
+    const token = await new Promise((res, rej) => {
+      const tc = google.accounts.oauth2.initTokenClient({client_id:photoCfg.gClientId, scope:"https://www.googleapis.com/auth/photospicker.mediaitems.readonly",
+        callback:r => r.error ? rej(new Error(r.error_description || r.error)) : res(r.access_token), error_callback:e => rej(new Error(e.message || e.type))});
+      tc.requestAccessToken();
+    });
+    const H = {Authorization:"Bearer " + token};
+    const api = async (path, opts = {}) => { const r = await fetch("https://photospicker.googleapis.com/v1/" + path, {...opts, headers:H}); if (!r.ok) throw new Error(`Google Photos: ${r.status}`); return r.status === 204 ? null : r.json(); };
+    let sess = await api("sessions", {method:"POST"});
+    const pickUrl = sess.pickerUri + "/autoclose";
+    $("#gOpen").href = pickUrl; $("#gOpen").hidden = false;
+    window.open(pickUrl, "_blank");
+    btn.textContent = "Waiting for your selection…";
+    const deadline = Date.now() + secs(sess.pollingConfig?.timeoutIn, 900) * 1000;
+    while (!sess.mediaItemsSet){
+      await sleep(secs(sess.pollingConfig?.pollInterval, 3) * 1000);
+      if (Date.now() > deadline) throw new Error("Timed out waiting for the selection.");
+      sess = await api("sessions/" + sess.id);
+    }
+    let items = [], page = "";
+    do { const r = await api(`mediaItems?sessionId=${sess.id}&pageSize=100${page ? "&pageToken=" + page : ""}`); items.push(...(r.mediaItems || [])); page = r.nextPageToken; } while (page);
+    const photos = items.filter(i => (i.type || "PHOTO") === "PHOTO" || /^image\//.test(i.mediaFile?.mimeType || ""));
+    let n = 0;
+    for (const it of photos){
+      btn.textContent = `Saving ${++n} of ${photos.length}…`;
+      const r = await fetch(it.mediaFile.baseUrl + "=w2560-h1600", {headers:H});
+      if (r.ok) await idb.putPhoto({id:"g:" + it.id, source:"google", name:it.mediaFile.filename || "", blob:await r.blob(), added:Date.now()});
+    }
+    api("sessions/" + sess.id, {method:"DELETE"}).catch(() => {});
+    toast(`Saved ${photos.length} photo${photos.length === 1 ? "" : "s"} from Google Photos.`);
+    photoCfg.google = true; $("#srcGoogle").checked = true; store.set("photoCfg", photoCfg);
+  }catch(err){ toast(err.message || String(err), 6000); }
+  finally{ btn.disabled = false; btn.textContent = "Pick from Google Photos"; $("#gOpen").hidden = true; openPhotoSources(); }
+}
+$("#gPick").onclick = googlePick;
+
+/* ---------- photo booth: countdown, flash, saved to the photo frame ---------- */
+const BOOTH_FILTERS = {Normal:"none", "B&W":"grayscale(1) contrast(1.15)", Warm:"sepia(.35) saturate(1.3) hue-rotate(-10deg)", Vintage:"sepia(.6) contrast(1.1) brightness(.95)", Cool:"saturate(1.2) hue-rotate(15deg) brightness(1.05)", Pop:"saturate(1.8) contrast(1.2)"};
+let boothStream = null, boothFilter = "Normal";
+async function openBooth(){
+  if (!navigator.mediaDevices?.getUserMedia) return toast("This browser can't use the camera.");
+  if (!window.isSecureContext) return toast("The camera only works on https:// or localhost.", 5000);
+  try{ boothStream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920}, height:{ideal:1440}, facingMode:"user"}, audio:false}); }
+  catch(err){ return toast("Camera: " + err.message); }
+  $("#boothVideo").srcObject = boothStream;
+  $("#boothFilters").innerHTML = Object.keys(BOOTH_FILTERS).map(f => `<button class="chip ${f === boothFilter ? "on" : ""}" data-f="${f}">${f}</button>`).join("");
+  $("#boothVideo").style.filter = BOOTH_FILTERS[boothFilter];
+  $("#boothModal").classList.add("open");
+}
+function closeBooth(){ boothStream?.getTracks().forEach(t => t.stop()); boothStream = null; $("#boothModal").classList.remove("open"); photosLoaded = false; if (currentView === "photos") loadPhotos(); }
+$("#boothClose").onclick = closeBooth;
+$("#boothFilters").addEventListener("click", ev => { const b = ev.target.closest("[data-f]"); if (!b) return; boothFilter = b.dataset.f; $("#boothVideo").style.filter = BOOTH_FILTERS[boothFilter]; $("#boothFilters").querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === b)); });
+$("#boothShoot").onclick = async () => {
+  const btn = $("#boothShoot"); if (btn.disabled) return; btn.disabled = true;
+  for (const n of [3, 2, 1]){ $("#boothCount").innerHTML = `<span>${n}</span>`; await sleep(1000); }
+  $("#boothCount").innerHTML = "";
+  const v = $("#boothVideo"), c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+  const ctx = c.getContext("2d"); ctx.filter = BOOTH_FILTERS[boothFilter]; ctx.translate(c.width, 0); ctx.scale(-1, 1); ctx.drawImage(v, 0, 0);
+  const f = $("#boothFlash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", .9));
+  await idb.putPhoto({id:"b:" + Date.now(), source:"booth", name:"Photo booth " + new Date().toLocaleString(), blob, added:Date.now()});
+  const img = document.createElement("img"); img.src = URL.createObjectURL(blob); $("#boothShots").prepend(img);
+  btn.disabled = false;
+};
 
 /* ---------- voice control ---------- */
 // Commands go to Home Assistant Assist first (understands rooms, areas, timers, questions).
@@ -1191,7 +1970,8 @@ function findEntity(phrase){
   }
   return bestScore >= .6 ? best : [];
 }
-const VIEW_WORDS = {home:"home", camera:"cams", cameras:"cams", calendar:"cal", devices:"devices", device:"devices", notes:"notes", weather:"home"};
+const VIEW_WORDS = {home:"home", camera:"cams", cameras:"cams", calendar:"cal", devices:"devices", device:"devices", notes:"notes", weather:"home",
+  ac:"ac", "air conditioning":"ac", aircon:"ac", "air conditioners":"ac", photo:"photos", photos:"photos", pictures:"photos", "photo frame":"photos", drawing:"draw", "drawing board":"draw", whiteboard:"draw"};
 function runLocalIntent(text){
   const t = text.toLowerCase().trim().replace(/[.!?]$/, "");
   let m;
@@ -1200,7 +1980,11 @@ function runLocalIntent(text){
     const word = Object.entries({light:"Lights",switch:"Switches",fan:"Fans",lock:"Locks",sensor:"Sensors",scene:"Scenes",script:"Scripts",media:"Media",cover:"Covers",blind:"Covers",climate:"Climate"}).find(([k]) => m[1].startsWith(k))[1];
     activeTypes = new Set([word]); activeRoom = "All"; store.set("types", [...activeTypes]); showView("devices"); return `Showing ${word.toLowerCase()}.`;
   }
-  if ((m = t.match(/^(?:show|open|go to)(?: the| my)? (home|cameras?|calendar|devices?|notes|weather)\b/))){ showView(m[1] === "notes" && !phoneMQ.matches ? "home" : VIEW_WORDS[m[1]]); return `Showing ${m[1]}.`; }
+  if ((m = t.match(/^(?:turn|switch) off (?:all )?(?:the )?(?:ac|a\.c\.|aircon|air ?conditioners?|air conditioning)s?$/))){
+    const on = climates().filter(acOn); if (!on.length) return "All AC zones are already off.";
+    acCall("turn_off", on.map(z => z.entity_id)); return `Turning off ${on.length} AC zone${on.length === 1 ? "" : "s"}.`;
+  }
+  if ((m = t.match(/^(?:show|open|go to)(?: the| my)? (drawing board|photo frame|air conditioning|air conditioners|home|cameras?|calendar|devices?|notes|weather|ac|aircon|photos?|pictures|drawing|whiteboard)\b/))){ showView(m[1] === "notes" && !phoneMQ.matches ? "home" : VIEW_WORDS[m[1]]); return `Showing ${m[1]}.`; }
   if ((m = t.match(/^(?:turn|switch) (on|off) (.+)$/) || t.match(/^(?:turn|switch) (.+) (on|off)$/))){
     const [state, what] = m[1] === "on" || m[1] === "off" ? [m[1], m[2]] : [m[2], m[1]];
     const ents = findEntity(what); if (!ents.length) return null;
@@ -1226,7 +2010,7 @@ async function handleCommand(text, spoken){
   $("#voiceInput").value = text;
   let reply = null;
   // Notes and "show …" are dashboard features, so handle them here first.
-  if (/^(add (a )?note|note|remember|show|go to|open (the |my )?(home|cameras?|calendar|devices?|notes|weather|lights?|switch))/i.test(text)) reply = runLocalIntent(text);
+  if (/^(add (a )?note|note|remember|show|go to|open (the |my )?(home|cameras?|calendar|devices?|notes|weather|lights?|switch|ac|aircon|air con|photos?|pictures|drawing|whiteboard))/i.test(text)) reply = runLocalIntent(text);
   if (!reply && ha){
     try{
       const r = await ha.converse(text, cfg.lang.split("-")[0], convId);
@@ -1327,6 +2111,7 @@ function tickLock(){
 setInterval(() => {
   if (isLocked()) return tickLock();
   if (pinCfg && lockAfter > 0 && Date.now() - lastActivity > lockAfter * 60000 && !$("#settings").classList.contains("open")) lockNow();
+  else if (photoCfg.idle > 0 && currentView !== "photos" && Date.now() - lastActivity > photoCfg.idle * 60000 && !document.querySelector(".modal.open")) showView("photos");
 }, 5000);
 for (const evt of ["pointerdown", "keydown", "wheel", "touchstart"]) document.addEventListener(evt, () => { lastActivity = Date.now(); }, {passive:true});
 $("#lockBtn").onclick = () => lockNow();
@@ -1387,7 +2172,7 @@ function tick(){
 }
 tick(); setInterval(tick, 1000);
 document.addEventListener("keydown", ev => {
-  if (ev.key === "Escape"){ $("#settings").classList.remove("open"); closeCam(); }
+  if (ev.key === "Escape"){ $("#settings").classList.remove("open"); closeCam(); if ($("#noteModal").classList.contains("open")) closeNote(); if ($("#boothModal").classList.contains("open")) closeBooth(); if ($("#photoModal").classList.contains("open")) $("#phDone").click(); }
   if (ev.target.closest("input,textarea,[contenteditable]")) return;
   // Arrow keys page through devices.
   const p = currentView === "devices" ? pagers.devPager : currentView === "home" ? pagers.homePager : null;
@@ -1403,7 +2188,7 @@ document.addEventListener("keydown", ev => {
 })();
 
 if (pinCfg) lockNow();
-showView(["home","devices","cams","cal"].includes(store.get("view")) || (store.get("view") === "notes" && phoneMQ.matches) ? store.get("view") : "home");
+showView(["home","devices","ac","cams","cal","photos","draw"].includes(store.get("view")) || (store.get("view") === "notes" && phoneMQ.matches) ? store.get("view") : "home");
 start();
 if (!cfg.token && !cfg.demo) setTimeout(() => toast("Showing demo data. Open Settings to connect your Home Assistant.", 5000), 800);
 </script>
