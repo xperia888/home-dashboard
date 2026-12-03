@@ -717,7 +717,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.03-9";
+const APP_VERSION = "2026.12.03-10";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -1157,9 +1157,13 @@ function iconFor(e){
   return DOMAINS[d]?.icon || "◻️";
 }
 const roomOf = e => areaOfEntity[e.entity_id] || "Other";
-const typeOf = e => DOMAINS[domainOf(e.entity_id)]?.label || "Other";
-const TYPE_ORDER = ["Lights","Switches","Fans","Climate","Covers","Locks","Media","Vacuums","Scenes","Scripts","Buttons","Helpers","Humidifiers","Sirens","Sensors","Automations","People","Trackers","Other"];
-const typeIcon = t => Object.values(DOMAINS).find(d => d.label === t)?.icon || "◻️";
+// Anything that reports live power (watts) gets its own "Power consumption" type.
+const POWER_TYPE = "Power consumption";
+const isPowerSensor = e => domainOf(e.entity_id) === "sensor" && (e.attributes?.device_class === "power" || /^k?W$/.test(e.attributes?.unit_of_measurement || ""));
+const wattsOf = e => { const v = parseFloat(e.state); return isNaN(v) ? -Infinity : v * (e.attributes?.unit_of_measurement === "kW" ? 1000 : 1); };
+const typeOf = e => isPowerSensor(e) ? POWER_TYPE : DOMAINS[domainOf(e.entity_id)]?.label || "Other";
+const TYPE_ORDER = ["Lights","Switches","Fans","Climate",POWER_TYPE,"Covers","Locks","Media","Vacuums","Scenes","Scripts","Buttons","Helpers","Humidifiers","Sirens","Sensors","Automations","People","Trackers","Other"];
+const typeIcon = t => t === POWER_TYPE ? "⚡" : Object.values(DOMAINS).find(d => d.label === t)?.icon || "◻️";
 const typeRank = t => { const i = TYPE_ORDER.indexOf(t); return i < 0 ? 99 : i; };
 const roomOk = e => activeRoom === "All" || (activeRoom === "★" ? favs.has(e.entity_id) : roomOf(e) === activeRoom);
 const typeOk = e => !activeTypes.size || activeTypes.has(typeOf(e));
@@ -1285,6 +1289,7 @@ function renderDevices(){
   const list = all.filter(e => roomOk(e) && typeOk(e) &&
     (!q || nameOf(e).toLowerCase().includes(q) || e.entity_id.includes(q) || (areaOfEntity[e.entity_id] || "").toLowerCase().includes(q))
   ).sort((x, y) =>
+    (activeTypes.size === 1 && activeTypes.has(POWER_TYPE)) ? (wattsOf(y) - wattsOf(x) || byFavThenName(x, y)) :
     sortMode === "type" ? (typeRank(typeOf(x)) - typeRank(typeOf(y)) || byFavThenName(x, y)) :
     sortMode === "room" ? ((roomOf(x) === "Other") - (roomOf(y) === "Other") || roomOf(x).localeCompare(roomOf(y)) || typeRank(typeOf(x)) - typeRank(typeOf(y)) || byFavThenName(x, y)) :
     nameOf(x).localeCompare(nameOf(y)));
