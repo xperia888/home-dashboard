@@ -14,8 +14,7 @@ A single-file dashboard (`index.html`, no build step) for Home Assistant with:
 
 Everything fits on one screen without scrolling. The dashboard is split into tabs:
 
-- **Home**: weather, today's events, notes, and your favorite devices.
-- **AC**: central air-conditioning control for all zones.
+- **Home**: weather, air conditioning (every zone with its target temperature, − / +, power and mode buttons, plus "All off"), notes, and your favorite devices.
 - **Devices**: filter by **room** and by **type** (Lights, Switches, Fans, Climate, Locks and so on), together or separately. Tap one type to show only it, tap more to add them, or tap "All types" to clear. Sort by type, by room or A–Z, and search by name. Tiles are sized to fill the screen. When there are more than fit, swipe, use the arrow keys or scroll the mouse wheel to flip pages.
 - **Cameras**: every camera, sized as large as the screen allows.
 - **Calendar**: a full month with event titles, and the selected day's events beside it.
@@ -33,7 +32,7 @@ Until you connect it, the dashboard runs on **demo data**, so you can try everyt
 3. In Home Assistant, open your profile → **Security** → **Long-lived access tokens** → **Create token**, and copy it.
 4. On the dashboard, open **Settings** (gear icon), leave the URL empty, paste the token and press **Save & connect**.
 
-To show it in the Home Assistant sidebar, go to **Settings → Dashboards → Add dashboard → Webpage** and enter `/local/dashboard/index.html`.
+To show it in the Home Assistant sidebar, go to **Settings → Dashboards → Add dashboard → Webpage** and enter `/local/dashboard/index.html`. Use this relative address rather than `http://<ip>:8123/...`: it then works both at home and through your https domain (a secure page can't embed an http one). Shown inside Home Assistant this way, the dashboard signs in with your Home Assistant session, so steps 3 and 4 aren't needed. After updating `index.html`, add `?v=<anything new>` to that address so browsers don't keep the old copy.
 
 ## Running it somewhere else
 
@@ -71,7 +70,7 @@ What llama.cpp needs:
 
 Open **Photos → ⚙ Sources**.
 
-**NAS (through Home Assistant).** In Home Assistant, go to Settings → System → Storage → **Add network storage**, enter your NAS share, and choose usage **Media**. Then in the dashboard press **Browse…**, open the folder with your photos and press **Use this folder**. Subfolders (up to 3 levels) are included. Photos you put in Home Assistant's own `/media` folder work the same way.
+**NAS (through Home Assistant).** In Home Assistant, go to Settings → System → Storage → **Add network storage**, enter your NAS share, and choose usage **Media**. Then in the dashboard press **Browse…**, open the folder with your photos and press **Use this folder**. All subfolders are included (up to 10 levels deep, up to 5,000 photos), skipping NAS system folders such as `@eaDir` and `#recycle`, and only formats browsers can show (JPEG, PNG, WebP, GIF, AVIF, BMP; not HEIC). The first scan of a large NAS can take a minute; the list is then kept in the browser and refreshed in the background every 12 hours. If no folder is chosen, `media-source://media_source/local/FNOS/photo` is used. Photos you put in Home Assistant's own `/media` folder work the same way.
 
 **Google Photos.** Google only lets apps show photos that you pick, so you choose photos or albums in Google Photos and the dashboard keeps copies in this browser. It needs a free Google OAuth client ID and an https address for the dashboard (Nabu Casa or your own certificate):
 

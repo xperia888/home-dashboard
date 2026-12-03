@@ -86,7 +86,26 @@ main{flex:1;min-height:0;position:relative}
 /* home view */
 #view-home{display:none;flex-direction:column;gap:var(--gap)}
 #view-home.on{display:flex}
-.home-top{display:grid;grid-template-columns:1.1fr 1.2fr 1fr;gap:var(--gap);flex:0 0 auto;height:min(42%,330px)}
+.home-top{display:grid;grid-template-columns:minmax(200px,.72fr) minmax(0,2fr) minmax(200px,.72fr);gap:var(--gap);flex:0 0 auto;height:min(42%,330px)}
+.home-top .c-weather,.home-top .c-notes{padding:12px}
+.home-top .c-weather .w-temp,.home-top .c-weather .w-icon{font-size:38px}
+.home-top .c-weather .w-now{gap:10px}
+.home-top .c-weather .w-days{gap:4px}
+.home-top .c-weather .w-day{padding:5px 1px;font-size:11px}
+.home-top .c-weather .w-day b{font-size:15px}
+.home-top .c-notes .note{font-size:13px}
+/* compact AC on Home */
+.ac-home{flex:1;min-height:0;overflow:auto;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));grid-auto-rows:minmax(0,1fr);align-content:stretch}
+.zone.mini{padding:8px 9px;gap:4px;border-radius:12px;background:var(--panel-2);min-height:150px}
+.zone.mini .zh{gap:6px}
+.zone.mini .zh .nm{font-size:13px}
+.zone.mini .pw{width:28px;height:28px}
+.zone.mini .pw svg.i{width:16px;height:16px}
+.zone.mini .mrow{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:0}
+.zone.mini .tgt{font-size:28px;font-weight:600;letter-spacing:-1px;line-height:1;font-variant-numeric:tabular-nums;min-width:64px;text-align:center}
+.zone.mini .adj{width:30px;height:30px;border-radius:50%;font-size:17px;padding:0;flex:none}
+.zone.mini .modes button{padding:3px 0}
+.zone.mini .modes button .mi{font-size:14px}
 .home-bottom{flex:1;min-height:0}
 
 /* weather */
@@ -363,7 +382,6 @@ main{flex:1;min-height:0;position:relative}
   /* Home on a phone: weather + quick controls. Today is in Calendar, notes get their own tab. */
   .home-top{grid-template-columns:1fr;height:auto}
   .home-top .card{min-height:0}
-  .home-top .c-today{display:none}
   .w-temp,.w-icon{font-size:36px}
   .w-days{padding-top:8px}
 }
@@ -403,7 +421,6 @@ main{flex:1;min-height:0;position:relative}
     <span class="tab-ind" id="tabInd" aria-hidden="true"></span>
     <button class="tab on" data-view="home" role="tab">🏠 Home</button>
     <button class="tab" data-view="devices" role="tab">💡 Devices <span class="badge" id="devBadge"></span></button>
-    <button class="tab" data-view="ac" role="tab">❄️ AC <span class="badge" id="acBadge"></span></button>
     <button class="tab" data-view="cams" role="tab">📷 Cameras <span class="badge" id="camBadge"></span></button>
     <button class="tab" data-view="cal" role="tab">📅 Calendar</button>
     <button class="tab" data-view="photos" role="tab">🖼️ Photos</button>
@@ -419,10 +436,11 @@ main{flex:1;min-height:0;position:relative}
           <h2>Weather<span class="spacer"></span><span class="aside" id="weatherSrc"></span></h2>
           <div id="weather" style="display:flex;flex-direction:column;flex:1;min-height:0"><div class="empty">Loading weather…</div></div>
         </div>
-        <div class="card c-today">
-          <h2>Today<span class="spacer"></span><button class="btn sm" data-goto="cal">Calendar</button></h2>
-          <div class="events" id="todayEvents"></div>
+        <div class="card c-ac">
+          <h2>Air conditioning<span class="spacer"></span><span class="aside" id="acBadge"></span><button class="btn sm" id="homeACOff" hidden>⏻ All off</button></h2>
+          <div class="ac-home" id="homeAC"><div class="empty">Loading…</div></div>
         </div>
+        <div class="card c-today" hidden><div class="events" id="todayEvents"></div></div>
         <div class="card c-notes">
           <h2>Notes<span class="spacer"></span><button class="btn sm" id="noteHand" title="Handwritten note">✍️ Write</button><button class="btn sm" id="clearDone">Clear done</button></h2>
           <form class="note-add" id="noteForm">
@@ -893,10 +911,25 @@ function setStatus(kind, text){
   $("#status").innerHTML = `<span class="dot ${kind}"></span><span>${esc(text)}</span>`;
 }
 
+// Opened inside Home Assistant (as a dashboard panel)? Then reuse the signed-in session,
+// so no long-lived token is needed, whichever address (IP or domain) Home Assistant was opened with.
+function hostAuth(){
+  try{ if (window.parent === window) return null; return window.parent.document.querySelector("home-assistant")?.hass?.auth || null; }catch{ return null; }
+}
+let hostAuthObj = null;
+setInterval(async () => {
+  if (!hostAuthObj || !(ha instanceof HAClient)) return;
+  try{ if (hostAuthObj.expired) await hostAuthObj.refreshAccessToken(); ha.token = hostAuthObj.accessToken; }catch{}
+}, 60000);
 async function start(){
   ha?.close(); states.clear(); areaOfEntity = {}; hiddenEntities = new Set();
-  const useDemo = cfg.demo || !cfg.token;
-  ha = useDemo ? new DemoClient() : new HAClient(baseUrl(), cfg.token);
+  let token = cfg.token; hostAuthObj = null;
+  if (!token && !cfg.demo && !cfg.url){
+    hostAuthObj = hostAuth();
+    if (hostAuthObj){ try{ if (hostAuthObj.expired) await hostAuthObj.refreshAccessToken(); }catch{} token = hostAuthObj.accessToken; }
+  }
+  const useDemo = cfg.demo || !token;
+  ha = useDemo ? new DemoClient() : new HAClient(baseUrl(), token);
   setStatus("", useDemo ? "Demo" : "Connecting…");
   try{
     await ha.connect();
@@ -946,7 +979,7 @@ function scheduleRender(id){
   });
 }
 
-function renderAll(){ fillSettingsLists(); renderDevices(); renderCams(); renderWeather(); loadCalendar(); $("#acBadge").textContent = climates().length || ""; renderAC(); photosLoaded = false; if (currentView === "photos") startPhotos(); }
+function renderAll(){ fillSettingsLists(); renderDevices(); renderCams(); renderWeather(); loadCalendar(); renderAC(); photosLoaded = false; if (currentView === "photos") startPhotos(); }
 
 /* ---------- tabs ---------- */
 const VIEW_ORDER = ["home", "devices", "ac", "cams", "cal", "photos", "draw", "notes"];
@@ -970,7 +1003,7 @@ function showView(v){
   if (v === "devices" || v === "home") renderDevices();
   if (v === "cams") layoutCams();
   if (v === "cal") renderCalGrid();
-  if (v === "ac") renderAC();
+  if (v === "ac" || v === "home") renderAC();
   if (v === "draw") initBoard();
   if (v === "photos") startPhotos(); else stopPhotos();
 }
@@ -1694,10 +1727,31 @@ function zoneHtml(e){
     ${a.fan_modes?.length ? `<div class="fans"><span class="lbl">Fan</span>${a.fan_modes.map(f => `<button data-ac="fan" data-v="${esc(f)}" class="${a.fan_mode === f ? "on" : ""}">${esc(cap(f))}</button>`).join("")}</div>` : ""}
   </div>`;
 }
+function zoneMiniHtml(e){
+  const a = e.attributes, on = acOn(e), m = MODE_META[e.state] || MODE_META.auto;
+  const tgt = acPending[e.entity_id] ?? a.temperature;
+  const modes = (a.hvac_modes || ["off", "cool", "heat"]).filter(md => md !== "off");
+  return `<div class="zone mini ${on ? "on" : ""}" data-id="${esc(e.entity_id)}" style="--mc:${m[2]}">
+    <div class="zh"><span style="font-size:16px">${m[0]}</span>
+      <div style="flex:1;min-width:0"><div class="nm">${esc(nameOf(e))}</div><div class="cur">${esc(m[1])} · Now ${a.current_temperature != null ? esc(a.current_temperature) + "°" : "–"}</div></div>
+      <button class="pw" data-ac="power" aria-label="${on ? "Turn off" : "Turn on"}"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button></div>
+    <div class="mrow"><button class="btn adj" data-ac="down" aria-label="Lower temperature">−</button><div class="tgt">${tgt != null ? esc(tgt) + "°" : "–"}</div><button class="btn adj" data-ac="up" aria-label="Raise temperature">+</button></div>
+    <div class="modes">${modes.map(md => `<button data-ac="mode" data-v="${esc(md)}" class="${e.state === md ? "on" : ""}" title="${esc(MODE_META[md]?.[1] || md)}"><span class="mi">${MODE_META[md]?.[0] || esc(md)}</span></button>`).join("")}</div>
+  </div>`;
+}
+function renderHomeAC(){
+  const box = $("#homeAC"); if (!box) return;
+  const zs = climates(), on = zs.filter(acOn);
+  $("#acBadge").textContent = zs.length ? `${on.length} of ${zs.length} on` : "";
+  $("#homeACOff").hidden = !on.length;
+  if (!zs.length){ box.innerHTML = `<div class="empty">No air conditioners found in Home Assistant.</div>`; box.dataset.h = ""; return; }
+  const html = zs.map(zoneMiniHtml).join("");
+  if (box.dataset.h !== html){ box.innerHTML = html; box.dataset.h = html; }
+}
 function renderAC(){
+  renderHomeAC();
   if (currentView !== "ac") return;
   const zs = climates();
-  $("#acBadge").textContent = zs.length || "";
   if (!zs.length){ $("#acMaster").hidden = true; $("#acGrid").innerHTML = `<div class="empty">No air conditioners or thermostats (climate entities) found in Home Assistant.</div>`; return; }
   $("#acMaster").hidden = false;
   const on = zs.filter(acOn), temps = zs.map(z => z.attributes.current_temperature).filter(t => t != null);
@@ -1734,7 +1788,7 @@ function layoutACFill(){
   el.style.gridTemplateRows = best.h < 290 ? `repeat(${rows}, 300px)` : `repeat(${rows}, minmax(0,1fr))`;
 }
 async function acCall(service, ids, data){ try{ await ha.callService("climate", service, ids, data); }catch(err){ toast("AC: " + err.message); } }
-$("#acGrid").addEventListener("click", ev => {
+const acClick = ev => {
   const b = ev.target.closest("[data-ac]"); if (!b) return;
   const id = b.closest(".zone").dataset.id, e = states.get(id), a = e.attributes;
   const act = b.dataset.ac;
@@ -1750,7 +1804,10 @@ $("#acGrid").addEventListener("click", ev => {
     clearTimeout(acTimers[id]);
     acTimers[id] = setTimeout(async () => { const t = acPending[id]; await acCall("set_temperature", id, {temperature:t}); setTimeout(() => { if (acPending[id] === t){ delete acPending[id]; renderAC(); } }, 1500); }, 700);
   }
-});
+};
+$("#acGrid").addEventListener("click", acClick);
+$("#homeAC").addEventListener("click", acClick);
+$("#homeACOff").onclick = () => acCall("turn_off", climates().filter(acOn).map(z => z.entity_id));
 $("#acMaster").addEventListener("click", ev => {
   const b = ev.target.closest("[data-acm]"); if (!b) return;
   const zs = climates(), ids = zs.map(z => z.entity_id);
@@ -1767,7 +1824,9 @@ $("#acMaster").addEventListener("click", ev => {
 });
 
 /* ---------- photo frame ---------- */
-const photoCfg = Object.assign({ha:true, google:true, device:true, haFolder:"", interval:8, shuffle:true, fit:false, idle:0, gClientId:""}, store.get("photoCfg", {}));
+const DEFAULT_PHOTO_FOLDER = "media-source://media_source/local/FNOS/photo";
+const photoCfg = Object.assign({ha:true, google:true, device:true, haFolder:DEFAULT_PHOTO_FOLDER, interval:8, shuffle:true, fit:false, idle:0, gClientId:""}, store.get("photoCfg", {}));
+if (!photoCfg.haFolder) photoCfg.haFolder = DEFAULT_PHOTO_FOLDER;
 let photoList = [], photoIdx = -1, photoTimer = null, photoPlaying = true, photoFront = "A", photoObjUrl = {A:null, B:null}, photosLoaded = false;
 const DEMO_PHOTOS = [
   ["Sunset over the bay", "#ff7e5f", "#feb47b", "#2b1b3d"], ["Mountain morning", "#89f7fe", "#66a6ff", "#1c3b5a"],
@@ -1775,25 +1834,50 @@ const DEMO_PHOTOS = [
 ].map(([title, a, b, c], i) => ({kind:"url", title, url:"data:image/svg+xml;charset=utf-8," + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="1600" height="900" fill="url(#s)"/><circle cx="${400 + i * 220}" cy="${330 - i * 20}" r="${80 + i * 10}" fill="#fff" opacity=".55"/><path d="M0 ${620 - i * 15} L${260 + i * 40} ${430 + i * 10} L${560 + i * 20} ${560} L${900 - i * 30} ${380 + i * 15} L1250 ${540 - i * 10} L1600 ${420} L1600 900 L0 900Z" fill="${c}" opacity=".85"/><path d="M0 760 L400 640 L820 740 L1200 650 L1600 720 L1600 900 L0 900Z" fill="${c}"/></svg>`)}));
 
-async function crawlHaMedia(root, max = 800){
-  const out = [], queue = [{id:root, depth:0}];
-  while (queue.length && out.length < max){
-    const {id, depth} = queue.shift();
-    let node; try{ node = await ha.send({type:"media_source/browse_media", media_content_id:id}); }catch{ continue; }
-    for (const ch of node.children || []){
-      if (ch.media_class === "image" || /^image\//.test(ch.media_content_type || "")) out.push({kind:"ha", id:ch.media_content_id, title:ch.title});
-      else if (ch.can_expand && depth < 3) queue.push({id:ch.media_content_id, depth:depth + 1});
-      if (out.length >= max) break;
+// Photos often sit many folders deep (Phone/DCIM/2026/04/...), so walk the whole tree,
+// several folders at a time, skipping NAS system folders and files a browser can't show.
+const PHOTO_EXT = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
+const SKIP_DIR = /^(@eaDir|#recycle|#snapshot|\.|\$recycle|thumbs?$|\.thumbnails|cache$|tmp$)/i;
+async function crawlHaMedia(root, max = 5000, onProgress){
+  const out = [], queue = [{id:root, depth:0}]; let folders = 0;
+  const worker = async () => {
+    while (queue.length && out.length < max && folders < 1500){
+      const {id, depth} = queue.shift(); folders++;
+      let node; try{ node = await ha.send({type:"media_source/browse_media", media_content_id:id}); }catch{ continue; }
+      for (const ch of node.children || []){
+        const isImg = ch.media_class === "image" || /^image\//.test(ch.media_content_type || "");
+        if (isImg && (PHOTO_EXT.test(ch.title || "") || !/\.[a-z0-9]{2,5}$/i.test(ch.title || ""))) out.push({kind:"ha", id:ch.media_content_id, title:(ch.title || "").replace(/\.[^.]+$/, "")});
+        else if (ch.can_expand && depth < 10 && !SKIP_DIR.test(ch.title || "")) queue.push({id:ch.media_content_id, depth:depth + 1});
+      }
+      onProgress?.(out.length);
     }
-  }
-  return out;
+  };
+  // Keep a few requests in flight; new folders keep arriving while workers run.
+  do { await Promise.all(Array.from({length:6}, worker)); } while (queue.length && out.length < max && folders < 1500);
+  return out.slice(0, max);
 }
+function shuffled(list){ const l = list.slice(); for (let i = l.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }
 async function loadPhotos(){
   let list = [];
   if (photoCfg.ha && photoCfg.haFolder && ha instanceof HAClient){
-    const items = await crawlHaMedia(photoCfg.haFolder);
-    $("#haCount").textContent = `${items.length} photos found in this folder.`;
-    list.push(...items);
+    // Use the saved list right away (scanning a NAS can take a while), then refresh it in the background.
+    const cache = store.get("haPhotoCache", null);
+    const fresh = cache && cache.folder === photoCfg.haFolder && Date.now() - cache.ts < 12 * 3600e3;
+    if (cache && cache.folder === photoCfg.haFolder && cache.items?.length){
+      list.push(...cache.items);
+      $("#haCount").textContent = `${cache.items.length} photos found in this folder.`;
+    }
+    const scan = async () => {
+      const items = await crawlHaMedia(photoCfg.haFolder, 5000, n => { if (!list.length) $("#haCount").textContent = `Scanning… ${n} photos so far`; });
+      $("#haCount").textContent = items.length ? `${items.length} photos found in this folder.` : "No photos found in this folder or its subfolders.";
+      try{ store.set("haPhotoCache", {folder:photoCfg.haFolder, ts:Date.now(), items}); }catch{ /* storage full: just don't cache */ }
+      return items;
+    };
+    if (!list.length){
+      $("#phEmpty").hidden = false; $("#phEmpty").querySelector("b").textContent = "Loading photos from your NAS…";
+      list.push(...await scan());
+      $("#phEmpty").querySelector("b").textContent = "No photos yet";
+    } else if (!fresh) scan().then(items => { if (items.length){ const keep = photoList.filter(p => p.kind !== "ha"); photoList = (photoCfg.shuffle ? shuffled : x => x)([...items, ...keep]); photoIdx = -1; } });
   }
   const stored = await idb.photos();
   $("#gCount").textContent = `${stored.filter(p => p.source === "google").length} saved`;
@@ -1802,7 +1886,7 @@ async function loadPhotos(){
     if ((p.source === "google" && photoCfg.google) || ((p.source === "device" || p.source === "booth") && photoCfg.device)) list.push({kind:"blob", id:p.id, title:p.name || ""});
   }
   if (!list.length && ha instanceof DemoClient) list = DEMO_PHOTOS.slice();
-  if (photoCfg.shuffle) for (let i = list.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  if (photoCfg.shuffle) list = shuffled(list);
   photoList = list; photoIdx = -1; photosLoaded = true;
   $("#phEmpty").hidden = !!list.length;
 }
@@ -1817,8 +1901,9 @@ async function showPhoto(step = 1){
   const item = photoList[photoIdx], back = photoFront === "A" ? "B" : "A";
   const img = $("#slide" + back), front = $("#slide" + photoFront);
   let url; try{ url = await photoUrl(item); }catch{ url = ""; }
-  if (!url){ schedulePhoto(); return; }
+  if (!url){ photoFail(); return; }
   img.onload = () => {
+    photoFails = 0; $("#phEmpty").hidden = true;
     if (photoObjUrl[back]?.startsWith("blob:")) URL.revokeObjectURL(photoObjUrl[back]);
     photoObjUrl[back] = url;
     img.classList.toggle("fit", photoCfg.fit);
@@ -1831,9 +1916,20 @@ async function showPhoto(step = 1){
     photoFront = back;
     $("#phCap").textContent = item.title || "";
   };
-  img.onerror = () => schedulePhoto();
+  img.onerror = () => photoFail();
   img.src = url;
   schedulePhoto();
+}
+let photoFails = 0;
+function photoFail(){
+  // Skip a bad file quickly; after many failures in a row, explain instead of showing a black screen.
+  if (++photoFails >= 8 && !$("#slideA").classList.contains("show") && !$("#slideB").classList.contains("show")){
+    $("#phEmpty").hidden = false;
+    $("#phEmpty").querySelector("b").textContent = "Photos couldn't be loaded";
+    clearTimeout(photoTimer); if (photoPlaying && currentView === "photos") photoTimer = setTimeout(() => showPhoto(1), 30000);
+    return;
+  }
+  clearTimeout(photoTimer); if (photoPlaying && currentView === "photos") photoTimer = setTimeout(() => showPhoto(1), 300);
 }
 function schedulePhoto(){ clearTimeout(photoTimer); if (photoPlaying && currentView === "photos") photoTimer = setTimeout(() => showPhoto(1), photoCfg.interval * 1000); }
 async function startPhotos(){ if (!photosLoaded) await loadPhotos(); if (currentView === "photos" && photoIdx < 0) showPhoto(1); else schedulePhoto(); tickPhotoClock(); }
@@ -1875,7 +1971,7 @@ function readPhotoForm(){
     shuffle:$("#phShuffle").checked, fit:$("#phFit").checked, idle:+$("#phIdle").value});
   store.set("photoCfg", photoCfg);
 }
-$("#phDone").onclick = async () => { readPhotoForm(); $("#photoModal").classList.remove("open"); photosLoaded = false; await loadPhotos(); if (currentView === "photos") showPhoto(1); };
+$("#phDone").onclick = async () => { const before = photoCfg.haFolder; readPhotoForm(); if (photoCfg.haFolder !== before) store.set("haPhotoCache", null); $("#photoModal").classList.remove("open"); photosLoaded = false; await loadPhotos(); if (currentView === "photos") showPhoto(1); };
 $("#photoModal").addEventListener("click", ev => { if (ev.target.id === "photoModal") $("#phDone").click(); });
 // Browse Home Assistant media folders (your NAS shows up here once added as network storage).
 async function browseHa(id){
@@ -2013,7 +2109,7 @@ function findEntity(phrase){
   return bestScore >= .6 ? best : [];
 }
 const VIEW_WORDS = {home:"home", camera:"cams", cameras:"cams", calendar:"cal", devices:"devices", device:"devices", notes:"notes", weather:"home",
-  ac:"ac", "air conditioning":"ac", aircon:"ac", "air conditioners":"ac", photo:"photos", photos:"photos", pictures:"photos", "photo frame":"photos", drawing:"draw", "drawing board":"draw", whiteboard:"draw"};
+  ac:"home", "air conditioning":"home", aircon:"home", "air conditioners":"home", photo:"photos", photos:"photos", pictures:"photos", "photo frame":"photos", drawing:"draw", "drawing board":"draw", whiteboard:"draw"};
 function runLocalIntent(text){
   const t = text.toLowerCase().trim().replace(/[.!?]$/, "");
   let m;
@@ -2362,7 +2458,7 @@ document.addEventListener("keydown", ev => {
 })();
 
 if (pinCfg) lockNow();
-showView(["home","devices","ac","cams","cal","photos","draw"].includes(store.get("view")) || (store.get("view") === "notes" && phoneMQ.matches) ? store.get("view") : "home");
+showView(["home","devices","cams","cal","photos","draw"].includes(store.get("view")) || (store.get("view") === "notes" && phoneMQ.matches) ? store.get("view") : "home");
 start();
 if (!cfg.token && !cfg.demo) setTimeout(() => toast("Showing demo data. Open Settings to connect your Home Assistant.", 5000), 800);
 </script>
