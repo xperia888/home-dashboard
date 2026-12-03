@@ -46,11 +46,27 @@ header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:none}
 .btn.sm{padding:4px 10px;font-size:13px;border-radius:9px}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
-/* tabs */
-nav.tabs{display:flex;gap:6px;flex:none;overflow-x:auto;scrollbar-width:none}
+/* tabs, with a sliding highlight behind the active one */
+nav.tabs{display:flex;gap:6px;flex:none;overflow-x:auto;scrollbar-width:none;position:relative}
 nav.tabs::-webkit-scrollbar{display:none}
-.tab{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:8px 16px;white-space:nowrap;font-weight:500}
-.tab.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.tab{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:8px 16px;white-space:nowrap;font-weight:500;position:relative;z-index:1;transition:color .3s,background .3s,border-color .3s}
+.tab.on{background:transparent;color:var(--bg);border-color:transparent}
+.tab-ind{position:absolute;top:0;height:100%;left:0;width:0;border-radius:12px;background:var(--text);z-index:0;
+  transition:left .45s cubic-bezier(.34,1.4,.5,1),width .45s cubic-bezier(.34,1.4,.5,1);box-shadow:0 4px 18px color-mix(in srgb,var(--accent) 35%,transparent)}
+
+/* view + tile animations */
+@keyframes viewIn{from{opacity:0;transform:translateX(calc(var(--dir,1) * 56px)) scale(.985);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
+@keyframes tileIn{from{opacity:0;transform:translate(var(--dx,0px),14px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes ripple{from{transform:translate(-50%,-50%) scale(0);opacity:.45}to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+.view.on{animation:viewIn .5s cubic-bezier(.2,.8,.2,1)}
+.pager-grid.anim .tile,.view.on .cam,.view.on .home-top>.card,.view.on .home-bottom{animation:tileIn .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * 28ms)}
+.view.on .home-top>.card:nth-child(2){--i:2}.view.on .home-top>.card:nth-child(3){--i:4}.view.on .home-bottom{--i:6}
+.view.on .cam:nth-child(2){--i:3}.view.on .cam:nth-child(3){--i:6}.view.on .cam:nth-child(4){--i:9}.view.on .cam:nth-child(n+5){--i:12}
+.ripple{position:absolute;border-radius:50%;pointer-events:none;width:260px;height:260px;background:radial-gradient(circle,var(--accent) 0%,transparent 70%);animation:ripple .6s ease-out forwards}
+.tile.active .ic{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--accent) 80%,transparent))}
+.tile{transition:background .25s,border-color .25s,transform .15s}
+.tile.toggleable:active{transform:scale(.97)}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .tab .badge{font-size:12px;opacity:.65}
 .tab.phone-only{display:none}
 #view-notes{flex-direction:column}
@@ -129,9 +145,12 @@ main{flex:1;min-height:0;position:relative}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{border:0;background:var(--panel);padding:7px 12px}
 .seg button.on{background:var(--text);color:var(--bg)}
-.chips{display:flex;gap:6px;overflow-x:auto;flex:none;scrollbar-width:thin;padding-bottom:2px}
-.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 14px;font-size:13px;white-space:nowrap}
+.chips{display:flex;gap:6px;overflow-x:auto;flex:none;scrollbar-width:thin;padding-bottom:2px;align-items:center}
+.chips .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;min-width:52px;flex:none}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 14px;font-size:13px;white-space:nowrap;transition:background .2s,color .2s,border-color .2s,transform .15s}
+.chip:active{transform:scale(.95)}
 .chip.on{background:var(--accent);color:#111;border-color:var(--accent)}
+#typeChips .chip.on{background:var(--accent-2);color:#fff;border-color:var(--accent-2)}
 .chip span{opacity:.6}
 
 /* cameras view */
@@ -164,6 +183,25 @@ main{flex:1;min-height:0;position:relative}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,93,93,.6)}100%{box-shadow:0 0 0 14px rgba(255,93,93,0)}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;max-width:min(92vw,560px);z-index:50;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
+
+/* PIN lock */
+.lock{position:fixed;inset:0;z-index:60;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:16px}
+.lock.open{display:flex;animation:viewIn .35s ease-out}
+.lock .lclock{font-size:64px;font-weight:600;letter-spacing:-2px;line-height:1;font-variant-numeric:tabular-nums}
+.lock .ldate{color:var(--muted);margin-top:-8px}
+.lock .lmsg{color:var(--muted);font-size:14px;min-height:20px}
+.pin-dots{display:flex;gap:14px;height:16px}
+.pin-dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--muted);transition:background .15s,border-color .15s,transform .15s}
+.pin-dots i.on{background:var(--accent);border-color:var(--accent);transform:scale(1.1)}
+.pin-dots.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+.keypad{display:grid;grid-template-columns:repeat(3,72px);gap:14px}
+.keypad button{height:72px;border-radius:50%;border:1px solid var(--line);background:var(--panel);font-size:26px;transition:background .15s,transform .1s}
+.keypad button:active{transform:scale(.92);background:var(--panel-2)}
+.keypad button.ghost{border-color:transparent;background:none;font-size:15px;color:var(--muted)}
+@media (max-height:640px){.keypad{grid-template-columns:repeat(3,58px);gap:10px}.keypad button{height:58px;font-size:22px}.lock .lclock{font-size:44px}}
+.field-row{display:flex;gap:8px;align-items:center}
+.field-row input{flex:1;min-width:0}
 
 /* modal */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
@@ -222,12 +260,16 @@ main{flex:1;min-height:0;position:relative}
     <button class="btn icon" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">
       <svg class="i" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
     </button>
+    <button class="btn icon" id="lockBtn" title="Lock" aria-label="Lock" hidden>
+      <svg class="i" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    </button>
     <button class="btn icon" id="settingsBtn" title="Settings" aria-label="Settings">
       <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
   </header>
 
   <nav class="tabs" id="tabs" role="tablist">
+    <span class="tab-ind" id="tabInd" aria-hidden="true"></span>
     <button class="tab on" data-view="home" role="tab">🏠 Home</button>
     <button class="tab" data-view="devices" role="tab">💡 Devices <span class="badge" id="devBadge"></span></button>
     <button class="tab" data-view="cams" role="tab">📷 Cameras <span class="badge" id="camBadge"></span></button>
@@ -265,15 +307,16 @@ main{flex:1;min-height:0;position:relative}
     <!-- DEVICES: room/type tabs + paged tile grid -->
     <section class="view" id="view-devices">
       <div class="dev-tools">
-        <div class="seg" id="groupSeg">
-          <button data-g="area">Rooms</button><button data-g="domain">Types</button>
+        <div class="seg" id="sortSeg" title="Sort order">
+          <button data-s="type">By type</button><button data-s="room">By room</button><button data-s="name">A–Z</button>
         </div>
         <input id="devSearch" type="search" placeholder="Search devices…" aria-label="Search devices">
         <label class="pill" style="cursor:pointer"><input type="checkbox" id="hideUnavail" checked> Hide unavailable</label>
         <span class="spacer"></span>
         <span class="pill" id="devCount"></span>
       </div>
-      <div class="chips" id="chips"></div>
+      <div class="chips" id="roomChips"></div>
+      <div class="chips" id="typeChips"></div>
       <div class="pager" id="devPager"></div>
     </section>
 
@@ -328,6 +371,21 @@ main{flex:1;min-height:0;position:relative}
       <small>None selected shows all calendars.</small>
     </div>
     <div class="field">
+      <label for="pinNew">PIN lock</label>
+      <div class="field-row">
+        <input id="pinNew" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" placeholder="New PIN, 4 to 8 digits">
+        <button class="btn sm" id="pinRemove" type="button">Remove PIN</button>
+      </div>
+      <small id="pinState">Locks the dashboard and Settings. It keeps guests and kids out, but it isn't strong security.</small>
+    </div>
+    <div class="field">
+      <label for="lockAfter">Auto-lock after</label>
+      <select id="lockAfter">
+        <option value="0">Never</option><option value="1">1 minute</option><option value="5">5 minutes</option>
+        <option value="15">15 minutes</option><option value="60">1 hour</option>
+      </select>
+    </div>
+    <div class="field">
       <label for="voiceLang">Voice language</label>
       <input id="voiceLang" placeholder="en-US">
     </div>
@@ -344,6 +402,19 @@ main{flex:1;min-height:0;position:relative}
   <h3 id="camModalTitle"></h3><img class="cam-full" id="camModalImg" alt="">
   <div class="actions"><button class="btn" id="camModalClose">Close</button></div>
 </div></div>
+
+<div class="lock" id="lock" role="dialog" aria-label="Enter PIN">
+  <div class="lclock" id="lockClock"></div>
+  <div class="ldate" id="lockDate"></div>
+  <div class="lmsg" id="lockMsg">Enter PIN</div>
+  <div class="pin-dots" id="pinDots"></div>
+  <div class="keypad" id="keypad">
+    <button>1</button><button>2</button><button>3</button>
+    <button>4</button><button>5</button><button>6</button>
+    <button>7</button><button>8</button><button>9</button>
+    <button class="ghost" data-k="cancel" id="lockCancel">Cancel</button><button>0</button><button class="ghost" data-k="back" aria-label="Delete">⌫</button>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -551,8 +622,9 @@ const states = new Map();
 let areaOfEntity = {};          // entity_id -> area name
 let hiddenEntities = new Set(); // hidden/disabled entities in HA registry
 let favs = new Set(store.get("favs", []));
-let groupMode = store.get("groupMode", "area");
-let activeGroup = "All";
+let sortMode = store.get("sortMode", "type");
+let activeRoom = "All";                       // "All", "★" or a room name
+let activeTypes = new Set(store.get("types", [])); // empty = all types
 let currentView = "home";
 
 function setStatus(kind, text){
@@ -576,7 +648,6 @@ async function start(){
   haConfig = await ha.getConfig().catch(() => null);
   for (const s of await ha.getStates()) states.set(s.entity_id, s);
   await loadRegistries();
-  if (!Object.keys(areaOfEntity).length && groupMode === "area") groupMode = "domain";
   await ha.subscribe("state_changed", ev => {
     const {entity_id, new_state} = ev.data;
     if (new_state) states.set(entity_id, new_state); else states.delete(entity_id);
@@ -614,11 +685,23 @@ function scheduleRender(id){
 function renderAll(){ fillSettingsLists(); renderDevices(); renderCams(); renderWeather(); loadCalendar(); }
 
 /* ---------- tabs ---------- */
+const VIEW_ORDER = ["home", "devices", "cams", "cal", "notes"];
+function moveTabIndicator(){
+  const t = document.querySelector(".tab.on"), ind = $("#tabInd"); if (!t) return;
+  ind.style.left = t.offsetLeft + "px"; ind.style.width = t.offsetWidth + "px";
+  t.scrollIntoView({block:"nearest", inline:"nearest"});
+}
+// Keep the highlight matched to the tab when its badge count or the font changes its size.
+if ("ResizeObserver" in window){ const ro = new ResizeObserver(() => moveTabIndicator()); document.querySelectorAll(".tab").forEach(t => ro.observe(t)); }
 function showView(v){
+  const dir = VIEW_ORDER.indexOf(v) >= VIEW_ORDER.indexOf(currentView) ? 1 : -1;
+  document.querySelector("main").style.setProperty("--dir", dir);
+  if (v !== currentView) for (const id of ["devPager", "homePager"]) (pagers[id] ||= {page:0}).animate = true;
   currentView = v;
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.view === v));
   document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
   store.set("view", v);
+  moveTabIndicator();
   // Sizes are only known once a view is visible.
   if (v === "devices" || v === "home") renderDevices();
   if (v === "cams") layoutCams();
@@ -673,7 +756,13 @@ function iconFor(e){
   if (d === "cover") return e.state === "open" ? "🟩" : "🪟";
   return DOMAINS[d]?.icon || "◻️";
 }
-const groupOf = e => groupMode === "area" ? (areaOfEntity[e.entity_id] || "Other") : (DOMAINS[domainOf(e.entity_id)]?.label || "Other");
+const roomOf = e => areaOfEntity[e.entity_id] || "Other";
+const typeOf = e => DOMAINS[domainOf(e.entity_id)]?.label || "Other";
+const TYPE_ORDER = ["Lights","Switches","Fans","Climate","Covers","Locks","Media","Vacuums","Scenes","Scripts","Buttons","Helpers","Humidifiers","Sirens","Sensors","Automations","People","Trackers","Other"];
+const typeIcon = t => Object.values(DOMAINS).find(d => d.label === t)?.icon || "◻️";
+const typeRank = t => { const i = TYPE_ORDER.indexOf(t); return i < 0 ? 99 : i; };
+const roomOk = e => activeRoom === "All" || (activeRoom === "★" ? favs.has(e.entity_id) : roomOf(e) === activeRoom);
+const typeOk = e => !activeTypes.size || activeTypes.has(typeOf(e));
 
 function deviceEntities(){
   const hideUn = $("#hideUnavail").checked;
@@ -685,14 +774,26 @@ function deviceEntities(){
 const byFavThenName = (x, y) => (favs.has(y.entity_id) - favs.has(x.entity_id)) || nameOf(x).localeCompare(nameOf(y));
 
 function renderChips(all){
-  const counts = {};
-  for (const e of all){ const g = groupOf(e); counts[g] = (counts[g] || 0) + 1; }
-  const groups = Object.keys(counts).sort((a, b) => (a === "Other") - (b === "Other") || a.localeCompare(b));
-  if (activeGroup !== "All" && activeGroup !== "★" && !counts[activeGroup]) activeGroup = "All";
-  const favCount = all.filter(e => favs.has(e.entity_id)).length;
-  const chip = (k, label, n) => `<button class="chip ${k === activeGroup ? "on" : ""}" data-g="${esc(k)}">${label} <span>${n}</span></button>`;
-  $("#chips").innerHTML = chip("All", "All", all.length) + chip("★", "★ Favorites", favCount) + groups.map(g => chip(g, esc(g), counts[g])).join("");
-  document.querySelectorAll("#groupSeg button").forEach(b => b.classList.toggle("on", b.dataset.g === groupMode));
+  // Room row: counts respect the type filter, so you can see e.g. how many lights each room has.
+  const roomCounts = {}, typeCounts = {};
+  for (const e of all){
+    if (typeOk(e)) roomCounts[roomOf(e)] = (roomCounts[roomOf(e)] || 0) + 1;
+    if (roomOk(e)) typeCounts[typeOf(e)] = (typeCounts[typeOf(e)] || 0) + 1;
+  }
+  const rooms = Object.keys(roomCounts).sort((a, b) => (a === "Other") - (b === "Other") || a.localeCompare(b));
+  if (activeRoom !== "All" && activeRoom !== "★" && !roomCounts[activeRoom]) activeRoom = "All";
+  const allTypes = [...new Set(all.map(typeOf))].sort((a, b) => typeRank(a) - typeRank(b));
+  for (const t of activeTypes) if (!allTypes.includes(t)) activeTypes.delete(t);
+  const favCount = all.filter(e => favs.has(e.entity_id) && typeOk(e)).length;
+  const chip = (attr, k, on, label, n) => `<button class="chip ${on ? "on" : ""}" data-${attr}="${esc(k)}">${label}${n != null ? ` <span>${n}</span>` : ""}</button>`;
+  const hasRooms = rooms.some(r => r !== "Other");
+  $("#roomChips").innerHTML = `<span class="lbl">${hasRooms ? "Room" : "Show"}</span>` +
+    chip("r", "All", activeRoom === "All", hasRooms ? "All rooms" : "All", all.filter(typeOk).length) +
+    chip("r", "★", activeRoom === "★", "★ Favorites", favCount) +
+    (hasRooms ? rooms.map(r => chip("r", r, activeRoom === r, esc(r), roomCounts[r])).join("") : "");
+  $("#typeChips").innerHTML = `<span class="lbl">Type</span>` + chip("t", "", !activeTypes.size, "All types") +
+    allTypes.map(t => chip("t", t, activeTypes.has(t), `${typeIcon(t)} ${esc(t)}`, typeCounts[t] || 0)).join("");
+  document.querySelectorAll("#sortSeg button").forEach(b => b.classList.toggle("on", b.dataset.s === sortMode));
 }
 
 function tileHtml(e){
@@ -713,7 +814,7 @@ function tileHtml(e){
   else if (d === "vacuum")
     controls = `<button class="btn sm" data-act="start">Start</button><button class="btn sm" data-act="return_to_base">Dock</button>`;
   const clickable = def.toggle || ["scene","script","button","input_button"].includes(d);
-  const room = groupMode === "area" && activeGroup === "All" ? "" : (areaOfEntity[id] ? " · " + areaOfEntity[id] : "");
+  const room = activeRoom !== "All" && activeRoom !== "★" ? "" : (areaOfEntity[id] ? " · " + areaOfEntity[id] : "");
   return `<div class="tile ${clickable ? "toggleable" : ""} ${isActive(e) ? "active" : ""} ${un ? "unavail" : ""}" data-id="${esc(id)}" ${clickable ? 'role="button" tabindex="0"' : ""}>
     <button class="star ${favs.has(id) ? "on" : ""}" data-act="fav" title="Favorite" aria-label="Favorite">★</button>
     <div class="ic">${iconFor(e)}</div>
@@ -723,6 +824,7 @@ function tileHtml(e){
 }
 
 /* Paged tile grid: works out how many tiles fit in the box, and pages instead of scrolling. */
+function animatePager(id){ const p = pagers[id] ||= {page:0}; p.page = 0; p.animate = true; }
 const pagers = {};
 const TILE_MIN_W = 150, TILE_MIN_H = 122, TILE_GAP = 10;
 function renderPager(el, list, emptyMsg){
@@ -757,7 +859,14 @@ function renderPager(el, list, emptyMsg){
     grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0,1fr))`;
     // Several pages: rows share the height. One page: rows keep their natural tile height.
     grid.style.gridTemplateRows = pages > 1 ? `repeat(${rows}, minmax(0,1fr))` : `repeat(${Math.ceil(p.list.length / cols)}, ${TILE_MIN_H}px)`;
-    grid.innerHTML = p.list.slice(p.page * per, p.page * per + per).map(tileHtml).join("");
+    if (p.lastPage != null && p.lastPage !== p.page){ p.animate = true; p.dx = p.page > p.lastPage ? 40 : -40; }
+    p.lastPage = p.page;
+    grid.innerHTML = p.list.slice(p.page * per, p.page * per + per).map((e, i) => tileHtml(e).replace('<div class="tile ', `<div style="--i:${i}" class="tile `)).join("");
+    if (p.animate){
+      p.animate = false; grid.style.setProperty("--dx", (p.dx || 0) + "px"); p.dx = 0;
+      grid.classList.remove("anim"); void grid.offsetWidth; grid.classList.add("anim");
+      clearTimeout(p.animT); p.animT = setTimeout(() => grid.classList.remove("anim"), 1200);
+    }
     el.querySelector(".pdots").innerHTML = Array.from({length:pages}, (_, i) => `<i data-i="${i}" class="${i === p.page ? "on" : ""}" title="Page ${i + 1}"></i>`).join("");
     el.querySelector('[data-pg="-1"]').disabled = p.page === 0;
     el.querySelector('[data-pg="1"]').disabled = p.page === pages - 1;
@@ -773,12 +882,14 @@ function renderDevices(){
   $("#devBadge").textContent = all.length || "";
   // Devices tab
   const q = $("#devSearch").value.trim().toLowerCase();
-  const list = all.filter(e =>
-    (activeGroup === "All" || (activeGroup === "★" ? favs.has(e.entity_id) : groupOf(e) === activeGroup)) &&
+  const list = all.filter(e => roomOk(e) && typeOk(e) &&
     (!q || nameOf(e).toLowerCase().includes(q) || e.entity_id.includes(q) || (areaOfEntity[e.entity_id] || "").toLowerCase().includes(q))
-  ).sort((x, y) => activeGroup === "All" ? (groupOf(x).localeCompare(groupOf(y)) || byFavThenName(x, y)) : byFavThenName(x, y));
+  ).sort((x, y) =>
+    sortMode === "type" ? (typeRank(typeOf(x)) - typeRank(typeOf(y)) || byFavThenName(x, y)) :
+    sortMode === "room" ? ((roomOf(x) === "Other") - (roomOf(y) === "Other") || roomOf(x).localeCompare(roomOf(y)) || typeRank(typeOf(x)) - typeRank(typeOf(y)) || byFavThenName(x, y)) :
+    nameOf(x).localeCompare(nameOf(y)));
   $("#devCount").textContent = `${list.length} shown`;
-  if (currentView === "devices") renderPager($("#devPager"), list, activeGroup === "★" ? "No favorites yet. Tap ☆ on a device to add it." : "No devices match.");
+  if (currentView === "devices") renderPager($("#devPager"), list, activeRoom === "★" && !favs.size ? "No favorites yet. Tap ☆ on a device to add it." : "No devices match these filters.");
   // Home tab: favorites, or the controllable devices if none are starred.
   if (currentView === "home"){
     let home = all.filter(e => favs.has(e.entity_id)).sort(byFavThenName);
@@ -839,21 +950,33 @@ for (const id of ["#devPager", "#homePager"]){
     act(r.closest(".tile").dataset.id, r.dataset.act, +r.value); r.blur();
   });
 }
-$("#chips").addEventListener("click", ev => {
+$("#roomChips").addEventListener("click", ev => {
   const c = ev.target.closest(".chip"); if (!c) return;
-  activeGroup = c.dataset.g; if (pagers.devPager) pagers.devPager.page = 0; renderDevices();
+  activeRoom = c.dataset.r; animatePager("devPager"); renderDevices();
 });
-$("#groupSeg").addEventListener("click", ev => {
+$("#typeChips").addEventListener("click", ev => {
+  const c = ev.target.closest(".chip"); if (!c) return;
+  const t = c.dataset.t;
+  // Tap one type to show only it; tap more to add them; "All types" clears.
+  if (!t) activeTypes.clear(); else activeTypes.has(t) ? activeTypes.delete(t) : activeTypes.add(t);
+  store.set("types", [...activeTypes]); animatePager("devPager"); renderDevices();
+});
+$("#sortSeg").addEventListener("click", ev => {
   const b = ev.target.closest("button"); if (!b) return;
-  groupMode = b.dataset.g; store.set("groupMode", groupMode); activeGroup = "All";
-  if (groupMode === "area" && !Object.keys(areaOfEntity).length) toast("Rooms need an admin user's token. Showing everything under Other.");
-  renderDevices();
+  sortMode = b.dataset.s; store.set("sortMode", sortMode); animatePager("devPager"); renderDevices();
 });
 $("#devSearch").addEventListener("input", () => { if (pagers.devPager) pagers.devPager.page = 0; renderDevices(); });
+// Tap ripple on tiles.
+document.addEventListener("pointerdown", ev => {
+  const t = ev.target.closest(".tile.toggleable"); if (!t || ev.target.closest("input,button")) return;
+  const r = t.getBoundingClientRect(), s = document.createElement("span");
+  s.className = "ripple"; s.style.left = (ev.clientX - r.left) + "px"; s.style.top = (ev.clientY - r.top) + "px";
+  t.appendChild(s); setTimeout(() => s.remove(), 650);
+});
 $("#hideUnavail").addEventListener("change", renderDevices);
 
 let resizeT;
-window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { renderDevices(); layoutCams(); }, 120); });
+window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { renderDevices(); layoutCams(); moveTabIndicator(); }, 120); });
 
 /* ---------- cameras ---------- */
 const camStreams = store.get("camStreams", true);
@@ -1073,6 +1196,10 @@ function runLocalIntent(text){
   const t = text.toLowerCase().trim().replace(/[.!?]$/, "");
   let m;
   if ((m = t.match(/^(?:add (?:a )?note|note|remember(?: to)?)\s*:?\s+(.+)/))){ addNote(text.slice(text.length - m[1].length)); return `Added a note: ${m[1]}`; }
+  if ((m = t.match(/^(?:show|open|go to)(?: me)?(?: the| my)?(?: all)? (lights?|switch(?:es)?|fans?|locks?|sensors?|scenes?|scripts?|media|covers?|blinds?|climate)\b/))){
+    const word = Object.entries({light:"Lights",switch:"Switches",fan:"Fans",lock:"Locks",sensor:"Sensors",scene:"Scenes",script:"Scripts",media:"Media",cover:"Covers",blind:"Covers",climate:"Climate"}).find(([k]) => m[1].startsWith(k))[1];
+    activeTypes = new Set([word]); activeRoom = "All"; store.set("types", [...activeTypes]); showView("devices"); return `Showing ${word.toLowerCase()}.`;
+  }
   if ((m = t.match(/^(?:show|open|go to)(?: the| my)? (home|cameras?|calendar|devices?|notes|weather)\b/))){ showView(m[1] === "notes" && !phoneMQ.matches ? "home" : VIEW_WORDS[m[1]]); return `Showing ${m[1]}.`; }
   if ((m = t.match(/^(?:turn|switch) (on|off) (.+)$/) || t.match(/^(?:turn|switch) (.+) (on|off)$/))){
     const [state, what] = m[1] === "on" || m[1] === "off" ? [m[1], m[2]] : [m[2], m[1]];
@@ -1099,7 +1226,7 @@ async function handleCommand(text, spoken){
   $("#voiceInput").value = text;
   let reply = null;
   // Notes and "show …" are dashboard features, so handle them here first.
-  if (/^(add (a )?note|note|remember|show|go to|open (the |my )?(home|cameras?|calendar|devices?|notes|weather))/i.test(text)) reply = runLocalIntent(text);
+  if (/^(add (a )?note|note|remember|show|go to|open (the |my )?(home|cameras?|calendar|devices?|notes|weather|lights?|switch))/i.test(text)) reply = runLocalIntent(text);
   if (!reply && ha){
     try{
       const r = await ha.converse(text, cfg.lang.split("-")[0], convId);
@@ -1132,6 +1259,86 @@ $("#micBtn").addEventListener("click", () => {
   rec.start();
 });
 
+/* ---------- PIN lock ----------
+   A convenience lock for shared screens. The PIN is stored hashed with a random salt, but the
+   Home Assistant token lives in this browser too, so this keeps guests out rather than attackers. */
+function hashPin(pin, salt){
+  // cyrb53: small, fast string hash. Works on plain http, where crypto.subtle isn't available.
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57; const str = salt + ":" + pin;
+  for (let r = 0; r < 500; r++) for (let i = 0; i < str.length; i++){
+    const ch = str.charCodeAt(i) + r;
+    h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
+}
+let pinCfg = store.get("pin", null);   // {hash, salt, len}
+let lockAfter = store.get("lockAfter", 5);
+let pinEntry = "", pinFails = 0, pinBlockedUntil = 0, afterUnlock = null, lastActivity = Date.now();
+function isLocked(){ return $("#lock").classList.contains("open"); }
+function renderPinDots(){
+  const n = pinCfg?.len || 4;
+  $("#pinDots").innerHTML = Array.from({length:n}, (_, i) => `<i class="${i < pinEntry.length ? "on" : ""}"></i>`).join("");
+}
+function lockNow(then = null, cancellable = false){
+  if (!pinCfg) { then?.(); return; }
+  afterUnlock = then; pinEntry = ""; renderPinDots();
+  $("#lockMsg").textContent = then ? "Enter PIN to continue" : "Enter PIN";
+  $("#lockCancel").style.visibility = cancellable ? "visible" : "hidden";
+  $("#lock").classList.add("open"); tickLock();
+}
+function tryPin(){
+  if (Date.now() < pinBlockedUntil) return;
+  if (hashPin(pinEntry, pinCfg.salt) === pinCfg.hash){
+    pinFails = 0; $("#lock").classList.remove("open"); lastActivity = Date.now();
+    const f = afterUnlock; afterUnlock = null; f?.(); return;
+  }
+  pinFails++; pinEntry = "";
+  const dots = $("#pinDots"); dots.classList.remove("shake"); void dots.offsetWidth; dots.classList.add("shake");
+  if (pinFails >= 5){
+    pinBlockedUntil = Date.now() + 30000; pinFails = 0;
+    const tickBlock = () => { const s = Math.ceil((pinBlockedUntil - Date.now()) / 1000);
+      if (s > 0){ $("#lockMsg").textContent = `Too many tries. Wait ${s}s`; setTimeout(tickBlock, 500); } else $("#lockMsg").textContent = "Enter PIN"; };
+    tickBlock();
+  } else $("#lockMsg").textContent = "Wrong PIN";
+  setTimeout(renderPinDots, 120);
+}
+function pinKey(k){
+  if (Date.now() < pinBlockedUntil) return;
+  if (k === "back") pinEntry = pinEntry.slice(0, -1);
+  else if (k === "cancel"){ afterUnlock = null; $("#lock").classList.remove("open"); return; }
+  else if (/^\d$/.test(k) && pinEntry.length < 8) pinEntry += k;
+  renderPinDots();
+  if (pinEntry.length === pinCfg.len) setTimeout(tryPin, 120);
+}
+$("#keypad").addEventListener("click", ev => { const b = ev.target.closest("button"); if (b) pinKey(b.dataset.k || b.textContent.trim()); });
+document.addEventListener("keydown", ev => {
+  if (!isLocked()) return;
+  ev.stopImmediatePropagation(); ev.preventDefault();
+  if (/^\d$/.test(ev.key)) pinKey(ev.key); else if (ev.key === "Backspace") pinKey("back");
+  else if (ev.key === "Escape" && $("#lockCancel").style.visibility === "visible") pinKey("cancel");
+}, true);
+function tickLock(){
+  const n = new Date();
+  $("#lockClock").textContent = n.toLocaleTimeString(undefined, {hour:"numeric", minute:"2-digit"});
+  $("#lockDate").textContent = n.toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"});
+}
+setInterval(() => {
+  if (isLocked()) return tickLock();
+  if (pinCfg && lockAfter > 0 && Date.now() - lastActivity > lockAfter * 60000 && !$("#settings").classList.contains("open")) lockNow();
+}, 5000);
+for (const evt of ["pointerdown", "keydown", "wheel", "touchstart"]) document.addEventListener(evt, () => { lastActivity = Date.now(); }, {passive:true});
+$("#lockBtn").onclick = () => lockNow();
+function updatePinUi(){
+  $("#lockBtn").hidden = !pinCfg;
+  $("#pinState").textContent = pinCfg ? `A ${pinCfg.len}-digit PIN is set. Type a new one to change it. It keeps guests and kids out, but it isn't strong security.`
+    : "Locks the dashboard and Settings. It keeps guests and kids out, but it isn't strong security.";
+  $("#pinRemove").hidden = !pinCfg;
+}
+$("#pinRemove").onclick = () => { pinCfg = null; store.set("pin", null); updatePinUi(); toast("PIN removed."); };
+updatePinUi();
+
 /* ---------- settings ---------- */
 function fillSettingsLists(){
   const w = [...states.values()].filter(e => domainOf(e.entity_id) === "weather");
@@ -1141,12 +1348,24 @@ function fillSettingsLists(){
   $("#calEntities").innerHTML = c.map(e => `<option value="${esc(e.entity_id)}" ${cfg.calendars.includes(e.entity_id) ? "selected" : ""}>${esc(nameOf(e))}</option>`).join("");
 }
 function openSettings(){
+  if (pinCfg && !isLocked()) return lockNow(openSettingsNow, true);
+  openSettingsNow();
+}
+function openSettingsNow(){
+  $("#pinNew").value = ""; $("#lockAfter").value = String(lockAfter); updatePinUi();
   $("#haUrl").value = cfg.url; $("#haToken").value = cfg.token; $("#voiceLang").value = cfg.lang;
   fillSettingsLists(); $("#settings").classList.add("open");
 }
 $("#settingsBtn").onclick = openSettings;
 $("#closeSettings").onclick = () => $("#settings").classList.remove("open");
 $("#saveSettings").onclick = () => {
+  const newPin = $("#pinNew").value.trim();
+  if (newPin && !/^\d{4,8}$/.test(newPin)){ toast("The PIN must be 4 to 8 digits."); $("#pinNew").focus(); return; }
+  if (newPin){
+    const salt = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
+    pinCfg = {hash:hashPin(newPin, salt), salt, len:newPin.length}; store.set("pin", pinCfg); toast("PIN set. Use the lock button to lock now.");
+  }
+  lockAfter = +$("#lockAfter").value; store.set("lockAfter", lockAfter); updatePinUi();
   cfg.url = $("#haUrl").value.trim(); cfg.token = $("#haToken").value.trim(); cfg.lang = $("#voiceLang").value.trim() || "en-US";
   cfg.weather = $("#weatherEntity").value || "auto";
   cfg.calendars = [...$("#calEntities").selectedOptions].map(o => o.value);
@@ -1183,6 +1402,7 @@ document.addEventListener("keydown", ev => {
   if (p.has("token") || p.has("view")) history.replaceState(null, "", location.pathname);
 })();
 
+if (pinCfg) lockNow();
 showView(["home","devices","cams","cal"].includes(store.get("view")) || (store.get("view") === "notes" && phoneMQ.matches) ? store.get("view") : "home");
 start();
 if (!cfg.token && !cfg.demo) setTimeout(() => toast("Showing demo data. Open Settings to connect your Home Assistant.", 5000), 800);

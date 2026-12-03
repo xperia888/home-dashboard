@@ -12,11 +12,11 @@ A single-file dashboard (`index.html`, no build step) for Home Assistant with:
 Everything fits on one screen without scrolling. The dashboard is split into tabs:
 
 - **Home**: weather, today's events, notes, and your favorite devices.
-- **Devices**: a tab for each room (or each device type), with search. Tiles are sized to fill the screen. When there are more than fit, swipe, use the arrow keys or scroll the mouse wheel to flip pages.
+- **Devices**: filter by **room** and by **type** (Lights, Switches, Fans, Climate, Locks and so on), together or separately. Tap one type to show only it, tap more to add them, or tap "All types" to clear. Sort by type, by room or A–Z, and search by name. Tiles are sized to fill the screen. When there are more than fit, swipe, use the arrow keys or scroll the mouse wheel to flip pages.
 - **Cameras**: every camera, sized as large as the screen allows.
 - **Calendar**: a full month with event titles, and the selected day's events beside it.
 
-On phones, Notes gets its own tab and Home shows the weather and quick controls. Saying or typing "show cameras" or "show calendar" switches tabs. Add `?view=devices` (or `cams`, `cal`) to the address to open a tab directly, which is handy for a wall tablet.
+On phones, Notes gets its own tab and Home shows the weather and quick controls. Saying or typing "show cameras" or "show calendar" switches tabs, and "show the lights" or "show switches" opens Devices filtered to that type. Switching tabs slides and fades the new page in, the tab highlight glides across, and tiles ripple when tapped. These effects turn off if the device is set to reduce motion. Add `?view=devices` (or `cams`, `cal`) to the address to open a tab directly, which is handy for a wall tablet.
 
 Until you connect it, the dashboard runs on **demo data**, so you can try everything right away.
 
@@ -47,9 +47,22 @@ Devices, cameras, weather and voice work without this. Only the calendar uses a 
 - Speech recognition works in Chrome, Edge and Safari. Firefox doesn't support it, so type commands there.
 - Set the voice language in Settings (for example `en-US`, `en-GB`, `hi-IN`).
 
+## PIN lock
+
+Open **Settings**, type a 4 to 8 digit PIN and press **Save**. Once a PIN is set:
+
+- The dashboard opens on a lock screen with a keypad (a keyboard works too).
+- A lock button appears in the top bar, and Settings asks for the PIN.
+- It locks itself after the idle time you pick in Settings (never, 1, 5, 15 or 60 minutes).
+- After 5 wrong tries it waits 30 seconds before accepting more.
+
+To change the PIN, type a new one in Settings. To turn it off, press **Remove PIN**. If you forget it, clear this site's data in the browser and set the dashboard up again.
+
+The PIN keeps guests and kids out on a shared wall tablet. It isn't strong security, because the Home Assistant token is stored in the same browser. For real protection, give the dashboard its own Home Assistant user with limited access.
+
 ## Good to know
 
 - The token is stored in that browser's local storage. On a shared wall tablet, consider creating a separate Home Assistant user for the dashboard.
-- Grouping by room needs an admin user's token. With a non-admin token, everything shows under "No room" and grouping by type still works.
+- Room filters need an admin user's token. With a non-admin token, the room chips are hidden and the type filters still work.
 - Hidden, disabled and diagnostic entities are left out, the same way Home Assistant hides them.
 - You can pre-load settings with `index.html?url=http://ha.local:8123&token=YOUR_TOKEN`. The values are saved and removed from the address bar.
