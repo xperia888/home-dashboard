@@ -2346,7 +2346,7 @@ function tick(){
 }
 tick(); setInterval(tick, 1000);
 document.addEventListener("keydown", ev => {
-  if (ev.key === "Escape"){ $("#settings").classList.remove("open"); closeCam(); if ($("#noteModal").classList.contains("open")) closeNote(); if ($("#boothModal").classList.contains("open")) closeBooth(); if ($("#photoModal").classList.contains("open")) $("#phDone").click(); }
+  if (ev.key === "Escape"){ $("#chat").hidden = true; $("#settings").classList.remove("open"); closeCam(); if ($("#noteModal").classList.contains("open")) closeNote(); if ($("#boothModal").classList.contains("open")) closeBooth(); if ($("#photoModal").classList.contains("open")) $("#phDone").click(); }
   if (ev.target.closest("input,textarea,[contenteditable]")) return;
   // Arrow keys page through devices.
   const p = currentView === "devices" ? pagers.devPager : currentView === "home" ? pagers.homePager : null;
