@@ -716,7 +716,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.03-7";
+const APP_VERSION = "2026.12.03-8";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -755,7 +755,15 @@ const cfg = Object.assign({
   voice: "jarvis", voicePitch: .8, voiceRate: 1.05, haTtsVoice: "en_GB-alan-medium", persona: "jarvis", quick: true, speakAlways: false
 }, store.get("cfg", {}));
 // When served from Home Assistant (/local/...), the URL can be blank and the page origin is used.
-const baseUrl = () => (cfg.url || location.origin).replace(/\/+$/, "");
+// Home Assistant always lives at the root of its address, so keep only scheme + host + port.
+// This repairs a saved URL like https://ha.example.com/local/dashboard/index.html.
+function haOrigin(u){
+  u = (u || "").trim(); if (!u) return "";
+  if (!/^[a-z]+:\/\//i.test(u)) u = "http://" + u;
+  try{ const x = new URL(u); return x.protocol.replace(/^ws/, "http") + "//" + x.host; }catch{ return u.replace(/\/+$/, ""); }
+}
+if (cfg.url && haOrigin(cfg.url) !== cfg.url){ cfg.url = haOrigin(cfg.url); store.set("cfg", cfg); }
+const baseUrl = () => haOrigin(cfg.url) || location.origin;
 
 /* ---------- Home Assistant WebSocket client ---------- */
 class HAClient {
@@ -2627,7 +2635,7 @@ $("#saveSettings").onclick = () => {
   lockAfter = +$("#lockAfter").value; store.set("lockAfter", lockAfter); updatePinUi();
   cfg.llmUrl = $("#llmUrl").value.trim(); cfg.llmKey = $("#llmKey").value.trim(); cfg.brain = $("#voiceBrain").value; llmHistory = []; updateBrainLabel();
   readVoiceForm(); warmLlm(500);
-  cfg.url = $("#haUrl").value.trim(); cfg.token = $("#haToken").value.trim(); cfg.lang = $("#voiceLang").value.trim() || "en-US";
+  cfg.url = haOrigin($("#haUrl").value); $("#haUrl").value = cfg.url; cfg.token = $("#haToken").value.trim(); cfg.lang = $("#voiceLang").value.trim() || "en-US";
   cfg.weather = $("#weatherEntity").value || "auto";
   cfg.calendars = [...$("#calEntities").selectedOptions].map(o => o.value);
   cfg.demo = !cfg.token; store.set("cfg", cfg);
@@ -2677,7 +2685,7 @@ document.addEventListener("keydown", ev => {
 // Optional: settings passed in the URL, e.g. index.html?url=http://ha.local:8123&token=…  (saved, then removed from the address bar)
 (() => {
   const p = new URLSearchParams(location.search);
-  if (p.get("token")){ cfg.token = p.get("token"); cfg.url = p.get("url") || cfg.url; cfg.demo = false; store.set("cfg", cfg); }
+  if (p.get("token")){ cfg.token = p.get("token"); cfg.url = haOrigin(p.get("url")) || cfg.url; cfg.demo = false; store.set("cfg", cfg); }
   if (p.get("view")) store.set("view", p.get("view"));
   if (p.has("token") || p.has("view")) history.replaceState(null, "", location.pathname);
 })();
