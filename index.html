@@ -622,6 +622,7 @@ main{flex:1;min-height:0;position:relative}
       <label for="voiceLang">Voice language</label>
       <input id="voiceLang" placeholder="en-US">
     </div>
+    <small style="display:block;margin-top:10px;color:var(--muted)">When a Home Assistant admin saves, these settings (except the URL and token) are shared with every user and screen.</small>
     <div class="actions">
       <button class="btn" id="demoBtn">Use demo data</button>
       <span class="spacer"></span>
@@ -716,7 +717,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.03-8";
+const APP_VERSION = "2026.12.03-9";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -751,7 +752,7 @@ const nameOf = e => e.attributes?.friendly_name || e.entity_id;
 /* ---------- config ---------- */
 const cfg = Object.assign({
   url: "", token: "", weather: "auto", calendars: [], lang: navigator.language || "en-US", demo: false,
-  llmUrl: "http://192.168.1.79:8080", llmKey: "", brain: "llm",
+  llmUrl: "https://192.168.1.79", llmKey: "", brain: "llm",
   voice: "jarvis", voicePitch: .8, voiceRate: 1.05, haTtsVoice: "en_GB-alan-medium", persona: "jarvis", quick: true, speakAlways: false
 }, store.get("cfg", {}));
 // When served from Home Assistant (/local/...), the URL can be blank and the page origin is used.
@@ -764,6 +765,9 @@ function haOrigin(u){
 }
 if (cfg.url && haOrigin(cfg.url) !== cfg.url){ cfg.url = haOrigin(cfg.url); store.set("cfg", cfg); }
 const baseUrl = () => haOrigin(cfg.url) || location.origin;
+// llama.cpp now sits behind https (nginx on 192.168.1.79). Move screens saved with the old plain-http address,
+// which an https page is not allowed to call.
+if (/^http:\/\/192\.168\.1\.79(:8080)?\/?$/i.test((cfg.llmUrl || "").trim())){ cfg.llmUrl = "https://192.168.1.79"; store.set("cfg", cfg); }
 
 /* ---------- Home Assistant WebSocket client ---------- */
 class HAClient {
@@ -953,6 +957,7 @@ let ha = null, haConfig = null;
 const states = new Map();
 let areaOfEntity = {};          // entity_id -> area name
 let hiddenEntities = new Set(); // hidden/disabled entities in HA registry
+let voiceAllowed = null;        // entities exposed to Assist; voice may only control these (null = not known yet)
 let favs = new Set(store.get("favs", []));
 let sortMode = store.get("sortMode", "type");
 let activeRoom = "All";                       // "All", "★" or a room name
@@ -973,6 +978,48 @@ setInterval(async () => {
   if (!hostAuthObj || !(ha instanceof HAClient)) return;
   try{ if (hostAuthObj.expired) await hostAuthObj.refreshAccessToken(); ha.token = hostAuthObj.accessToken; }catch{}
 }, 60000);
+/* ---------- shared settings ----------
+   Settings live in each browser, so different people and screens used to see different dashboards.
+   When an admin presses "Save & connect", the shared part is stored in Home Assistant (frontend system data,
+   readable by every user) and every screen applies it the next time it connects. Login details stay per device. */
+const SHARED_KEY = "hd_shared";
+const SHARED_CFG = ["weather","calendars","lang","llmUrl","llmKey","brain","voice","voicePitch","voiceRate","haTtsVoice","persona","quick","speakAlways"];
+let isAdmin = false;
+async function loadShared(){
+  if (!(ha instanceof HAClient)) return;
+  try{ isAdmin = !!(await ha.send({type:"auth/current_user"}))?.is_admin; }catch{ isAdmin = false; }
+  let sh = null;
+  try{ sh = (await ha.send({type:"frontend/get_system_data", key:SHARED_KEY}))?.value || null; }catch{}
+  if (isAdmin){ try{ const x = await ha.send({type:"homeassistant/expose_entity/list"}); voiceAllowed = new Set(Object.entries(x.exposed_entities || {}).filter(([, v]) => v.conversation).map(([k]) => k)); }catch{} }
+  if (!sh) return;
+  if (!voiceAllowed && Array.isArray(sh.voice)) voiceAllowed = new Set(sh.voice);
+  if (sh.areas && !Object.keys(areaOfEntity).length) areaOfEntity = {...sh.areas};
+  if (Array.isArray(sh.hidden) && !hiddenEntities.size) hiddenEntities = new Set(sh.hidden);
+  if (!sh.savedAt || sh.savedAt <= store.get("sharedAt", 0)) return;   // already applied, or this screen changed things since
+  for (const k of SHARED_CFG) if (sh.cfg && k in sh.cfg) cfg[k] = sh.cfg[k];
+  store.set("cfg", cfg);
+  if (Array.isArray(sh.favs)){ favs = new Set(sh.favs); store.set("favs", sh.favs); }
+  if (Array.isArray(sh.types)){ activeTypes = new Set(sh.types); store.set("types", sh.types); }
+  if (sh.sortMode){ sortMode = sh.sortMode; store.set("sortMode", sortMode); }
+  if ("pin" in sh){ pinCfg = sh.pin; store.set("pin", pinCfg); }
+  if (sh.lockAfter != null){ lockAfter = sh.lockAfter; store.set("lockAfter", lockAfter); }
+  if (sh.photoCfg){ Object.assign(photoCfg, sh.photoCfg); store.set("photoCfg", photoCfg); }
+  if (sh.theme){ document.documentElement.dataset.theme = sh.theme; store.set("theme", sh.theme); }
+  store.set("sharedAt", sh.savedAt);
+  updateBrainLabel?.(); updatePinUi?.();
+}
+async function publishShared(){
+  if (!(ha instanceof HAClient) || !isAdmin) return false;
+  const savedAt = Date.now();
+  const value = {v:1, savedAt, cfg:Object.fromEntries(SHARED_CFG.map(k => [k, cfg[k]])),
+    favs:[...favs], types:[...activeTypes], sortMode, pin:pinCfg, lockAfter, photoCfg:{...photoCfg},
+    theme:document.documentElement.dataset.theme || null,
+    voice:voiceAllowed ? [...voiceAllowed] : null, areas:areaOfEntity, hidden:[...hiddenEntities]};
+  await ha.send({type:"frontend/set_system_data", key:SHARED_KEY, value});
+  store.set("sharedAt", savedAt);
+  return true;
+}
+
 async function start(){
   ha?.close(); states.clear(); areaOfEntity = {}; hiddenEntities = new Set();
   let token = cfg.token; hostAuthObj = null;
@@ -995,6 +1042,7 @@ async function start(){
   haConfig = await ha.getConfig().catch(() => null);
   for (const s of await ha.getStates()) states.set(s.entity_id, s);
   await loadRegistries();
+  await loadShared();
   await ha.subscribe("state_changed", ev => {
     const {entity_id, new_state} = ev.data;
     if (new_state) states.set(entity_id, new_state); else states.delete(entity_id);
@@ -2158,6 +2206,7 @@ function findEntity(phrase){
   let best = [], bestScore = 0;
   for (const e of states.values()){
     const d = domainOf(e.entity_id); if (SKIP.has(d) || d === "sensor" || d === "binary_sensor") continue;
+    if (voiceAllowed && !voiceAllowed.has(e.entity_id)) continue;   // only what Home Assistant exposes to voice
     const n = nameOf(e).toLowerCase(), area = (areaOfEntity[e.entity_id] || "").toLowerCase();
     if (n === phrase) return [e];
     const hay = n + " " + area + " " + (DOMAINS[d]?.label || "").toLowerCase();
@@ -2288,6 +2337,7 @@ function homeContext(){
   for (const e of states.values()){
     const d = domainOf(e.entity_id), a = e.attributes;
     if (hiddenEntities.has(e.entity_id) || e.state === "unavailable") continue;
+    if (voiceAllowed && !voiceAllowed.has(e.entity_id)) continue;   // only what Home Assistant exposes to voice
     const sensor = (d === "sensor" && ["temperature","humidity","power"].includes(a.device_class)) || (d === "binary_sensor" && ["door","window","opening","motion","garage_door"].includes(a.device_class)) || d === "weather";
     if (!LLM_SERVICES[d] && !sensor) continue;
     let extra = "";
@@ -2639,7 +2689,8 @@ $("#saveSettings").onclick = () => {
   cfg.weather = $("#weatherEntity").value || "auto";
   cfg.calendars = [...$("#calEntities").selectedOptions].map(o => o.value);
   cfg.demo = !cfg.token; store.set("cfg", cfg);
-  $("#settings").classList.remove("open"); start();
+  $("#settings").classList.remove("open");
+  publishShared().then(ok => { if (ok) toast("Saved for everyone: all users and screens get these settings."); }).catch(err => toast("Saved on this screen only: " + err.message, 6000)).finally(start);
 };
 $("#llmTest").onclick = async () => {
   const prev = {url:cfg.llmUrl, key:cfg.llmKey}; cfg.llmUrl = $("#llmUrl").value.trim(); cfg.llmKey = $("#llmKey").value.trim();
