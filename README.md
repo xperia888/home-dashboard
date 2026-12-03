@@ -53,6 +53,20 @@ Devices, cameras, weather and voice work without this. Only the calendar uses a 
 - Speech recognition works in Chrome, Edge and Safari. Firefox doesn't support it, so type commands there.
 - Set the voice language in Settings (for example `en-US`, `en-GB`, `hi-IN`).
 
+## AI assistant (llama.cpp)
+
+The command bar can use your own llama.cpp server as its brain. Open **Settings**, check the llama.cpp address (it's preset to `http://192.168.1.79:8080`) and press **Test**. Anything you say or type is then sent to `llama-server` together with a short list of your devices and their states. The model replies with a spoken answer and, when you asked for it, the Home Assistant actions to run, like "set the kitchen lights to 30%", "make the office cool at 22" or "is the front door closed?". It also answers general questions. The conversation shows in a chat panel under the command bar, with a ✓ for each action it ran.
+
+For safety, the assistant can only use a fixed list of actions (lights, switches, fans, AC, covers, media, scenes, scripts, vacuums and so on) on devices that exist. It can lock doors but never unlock them.
+
+In Settings you choose who answers first: llama.cpp (Home Assistant Assist is used if llama.cpp can't be reached), Assist first with llama.cpp when Assist doesn't understand, or Assist only.
+
+What llama.cpp needs:
+
+- Start it so other devices can reach it: `llama-server -m your-model.gguf --host 0.0.0.0 --port 8080`. A model that's good at following instructions works best (for example Qwen, Llama 3.1 or Gemma, 7B or larger). If you add `--api-key`, put the same key in Settings.
+- llama-server allows requests from web pages by default, so no CORS setup is needed.
+- **https:** browsers block an `https://` page from calling a plain `http://` address. If you open the dashboard over https (for example through Nabu Casa), llama.cpp has to be behind https too, for example through a reverse proxy. Opening the dashboard over `http://` on your home network works as is. Note that the microphone needs https, so on plain http you type commands instead of speaking them.
+
 ## Photo frame sources
 
 Open **Photos → ⚙ Sources**.

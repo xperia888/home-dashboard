@@ -44,7 +44,7 @@ header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:none}
 .btn:disabled{opacity:.35;cursor:default}
 .btn.primary{background:var(--accent-2);border-color:var(--accent-2);color:#fff}
 .btn.icon{padding:8px 10px;line-height:0}
-.btn.sm{padding:4px 10px;font-size:13px;border-radius:9px}
+.btn.sm{padding:3px 9px;font-size:12px;border-radius:8px}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* tabs, with a sliding highlight behind the active one */
@@ -118,24 +118,26 @@ main{flex:1;min-height:0;position:relative}
 
 /* tile pager (fits tiles to the space, pages instead of scrolling) */
 .pager{display:flex;flex-direction:column;flex:1;min-height:0}
-.pager-grid{flex:1;min-height:0;display:grid;gap:10px;touch-action:pan-y}
+.pager-grid{flex:1;min-height:0;display:grid;gap:8px;touch-action:pan-y}
 .pager-nav{display:flex;align-items:center;justify-content:center;gap:10px;padding-top:8px;flex:none}
 .pager-nav[hidden]{display:none}
 .pdots{display:flex;gap:6px}
 .pdots i{width:8px;height:8px;border-radius:50%;background:var(--line);cursor:pointer}
 .pdots i.on{background:var(--accent)}
 
-.tile{background:var(--panel-2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;position:relative;text-align:left;transition:background .15s,border-color .15s;min-width:0;min-height:0;overflow:hidden}
+.tile{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:8px 9px;display:flex;flex-direction:column;gap:3px;position:relative;text-align:left;transition:background .15s,border-color .15s;min-width:0;min-height:0;overflow:hidden}
 .tile.toggleable{cursor:pointer}
 .tile.active{background:color-mix(in srgb,var(--accent) 18%,var(--panel-2));border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
 .tile.unavail{opacity:.45}
-.tile .ic{font-size:22px;line-height:1}
-.tile .nm{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:14px}
-.tile .st{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tile .row{display:flex;gap:4px;margin-top:auto;align-items:center}
-.tile .row .btn{flex:1;padding:3px 4px;min-width:0}
+.tile .ic{font-size:18px;line-height:1}
+/* Long names wrap onto a second line instead of being cut off. */
+.tile .nm{font-weight:600;font-size:13px;line-height:1.25;padding-right:12px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.tile .st{color:var(--muted);font-size:11px;line-height:1.3;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:none}
+.tile .nm{flex:none}
+.tile .row{display:flex;gap:3px;margin-top:auto;align-items:center}
+.tile .row .btn{flex:1;padding:2px 3px;min-width:0;font-size:12px;border-radius:8px;white-space:normal;line-height:1.15}
 .tile input[type=range]{width:100%;accent-color:var(--accent);margin:0}
-.tile .star{position:absolute;top:6px;right:6px;background:none;border:0;color:var(--muted);font-size:15px;padding:2px;line-height:1;opacity:.45}
+.tile .star{position:absolute;top:4px;right:4px;background:none;border:0;color:var(--muted);font-size:13px;padding:2px;line-height:1;opacity:.45}
 .tile .star.on{color:var(--accent);opacity:1}
 
 /* devices view */
@@ -148,7 +150,7 @@ main{flex:1;min-height:0;position:relative}
 .seg button.on{background:var(--text);color:var(--bg)}
 .chips{display:flex;gap:6px;overflow-x:auto;flex:none;scrollbar-width:thin;padding-bottom:2px;align-items:center}
 .chips .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;min-width:52px;flex:none}
-.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 14px;font-size:13px;white-space:nowrap;transition:background .2s,color .2s,border-color .2s,transform .15s}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 11px;font-size:12px;white-space:nowrap;transition:background .2s,color .2s,border-color .2s,transform .15s}
 .chip:active{transform:scale(.95)}
 .chip.on{background:var(--accent);color:#111;border-color:var(--accent)}
 #typeChips .chip.on{background:var(--accent-2);color:#fff;border-color:var(--accent-2)}
@@ -179,6 +181,19 @@ main{flex:1;min-height:0;position:relative}
 /* voice */
 .voice-bar{display:flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 14px;min-width:220px;flex:0 1 420px}
 .voice-bar input{flex:1;border:0;background:none;outline:none;min-width:0}
+.voice-bar{position:relative}
+.chat{position:absolute;top:calc(100% + 8px);right:0;width:min(460px,92vw);max-height:min(60vh,520px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);z-index:45;overflow:hidden;animation:tileIn .25s ease-out}
+.chat-head{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px}
+.chat-head #chatBrain{color:var(--muted);font-size:11px}
+.chat-log{overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:88%;padding:7px 11px;border-radius:14px;font-size:14px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--accent-2);color:#fff;border-bottom-right-radius:4px}
+.msg.ai{align-self:flex-start;background:var(--panel-2);border-bottom-left-radius:4px}
+.msg .msrc{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.msg .meta{font-size:11px;color:var(--muted);margin-top:4px}
+.dots{display:inline-flex;gap:3px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
 .mic{width:36px;height:36px;border-radius:50%;border:0;background:var(--accent-2);color:#fff;display:grid;place-items:center;flex:none}
 .mic.listening{background:var(--bad);animation:pulse 1.2s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,93,93,.6)}100%{box-shadow:0 0 0 14px rgba(255,93,93,0)}}
@@ -192,32 +207,36 @@ main{flex:1;min-height:0;position:relative}
 .ac-master .sum small{display:block;color:var(--muted);font-weight:400;font-size:12px}
 .ac-set{display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);border-radius:12px;padding:3px}
 .ac-set b{min-width:52px;text-align:center;font-size:18px;font-variant-numeric:tabular-nums}
-.ac-grid{flex:1;min-height:0;display:grid;gap:10px;overflow:auto}
-.zone{--mc:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px;display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0;position:relative;overflow:hidden;transition:border-color .3s}
+.ac-grid{flex:1;min-height:0;display:grid;gap:10px;overflow:auto;grid-template-columns:repeat(auto-fill,minmax(200px,240px));grid-auto-rows:270px;align-content:start}
+.zone{--mc:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px;min-height:0;min-width:0;position:relative;overflow:hidden;transition:border-color .3s}
 .zone.on{border-color:color-mix(in srgb,var(--mc) 60%,var(--line))}
 .zone::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--mc) 24%,transparent),transparent 62%);opacity:0;transition:opacity .5s;pointer-events:none}
 .zone.on::before{opacity:1}
 .zone>*{position:relative}
-.zone .zh{display:flex;align-items:center;gap:10px}
-.zone .zh .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.zone .zh .cur{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.zone .pw{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--panel-2);display:grid;place-items:center;flex:none;transition:background .3s}
+.zone .zh{display:flex;align-items:center;gap:8px}
+.zone .zh .nm{font-weight:600;font-size:14px;line-height:1.2;overflow-wrap:anywhere}
+.zone .zh .cur{font-size:11px;color:var(--muted);line-height:1.25}
+.zone .pw{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--panel-2);display:grid;place-items:center;flex:none;transition:background .3s}
 .zone.on .pw{background:var(--mc);border-color:var(--mc);color:#fff;box-shadow:0 0 16px color-mix(in srgb,var(--mc) 60%,transparent)}
-.dial{flex:1;min-height:110px;display:flex;align-items:center;justify-content:center;gap:12px}
-.dial .ring{position:relative;height:100%;max-height:200px;aspect-ratio:1;display:grid;place-items:center}
+.dial{flex:1;min-height:90px;display:flex;align-items:center;justify-content:center;gap:8px}
+.dial .ring{position:relative;height:100%;max-height:124px;aspect-ratio:1;display:grid;place-items:center}
 .dial .ring svg{position:absolute;inset:0;width:100%;height:100%}
 .dial .ring circle.val{transition:stroke-dasharray .4s ease}
 .zone.on .dial .ring circle.val{filter:drop-shadow(0 0 4px var(--mc))}
-.dial .tgt{font-size:clamp(24px,3.4vw,40px);font-weight:600;letter-spacing:-1px;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
-.dial .now{font-size:12px;color:var(--muted);text-align:center}
-.dial .adj{width:46px;height:46px;border-radius:50%;font-size:22px;padding:0;flex:none}
-.modes,.fans{display:flex;gap:4px}
-.modes button,.fans button{flex:1;min-width:0;border:1px solid var(--line);background:var(--panel-2);border-radius:10px;padding:6px 2px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .2s,color .2s}
+.dial .tgt{font-size:26px;font-weight:600;letter-spacing:-1px;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+.dial .now{font-size:11px;color:var(--muted);text-align:center}
+.dial .adj{width:32px;height:32px;border-radius:50%;font-size:18px;padding:0;flex:none}
+.modes,.fans{display:flex;gap:3px}
+/* Icon on top, label underneath; labels wrap instead of being cut off. */
+.modes button,.fans button{flex:1;min-width:0;border:1px solid var(--line);background:var(--panel-2);border-radius:8px;padding:3px 1px;font-size:10px;line-height:1.15;white-space:normal;overflow-wrap:normal;transition:background .2s,color .2s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.modes button .mi{font-size:13px}
 .modes button.on{background:var(--mc);border-color:var(--mc);color:#fff}
 .fans button.on{background:var(--text);color:var(--bg);border-color:var(--text)}
-.fans .lbl{font-size:11px;color:var(--muted);align-self:center;margin-right:4px}
+.fans .lbl{font-size:10px;color:var(--muted);align-self:center;margin-right:2px}
 .zone{container-type:inline-size}
-@container (max-width:380px){.modes .ml{display:none}.modes button{font-size:16px;padding:4px 0}}
+@container (max-width:200px){.modes .ml{display:none}.modes button .mi{font-size:15px}.fans .lbl{display:none}.fans button{font-size:9px}
+  .dial{gap:4px}.dial .ring{max-height:92px}.dial .adj{width:26px;height:26px;font-size:15px}.dial .tgt{font-size:22px}}
+@media (max-width:640px){.ac-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:250px}}
 
 /* notes: list items open a pop-up editor */
 .note .body{flex:1;min-width:0;cursor:pointer}
@@ -360,6 +379,10 @@ main{flex:1;min-height:0;position:relative}
     <div class="spacer"></div>
     <form class="voice-bar" id="voiceForm" autocomplete="off">
       <input id="voiceInput" placeholder='Try "turn off the kitchen lights"' aria-label="Command">
+      <div class="chat" id="chat" hidden>
+        <div class="chat-head"><b>Assistant</b><span class="spacer"></span><span id="chatBrain"></span><button type="button" class="btn sm" id="chatClear">Clear</button><button type="button" class="btn sm" id="chatClose" aria-label="Close">✕</button></div>
+        <div class="chat-log"></div>
+      </div>
       <button type="button" class="mic" id="micBtn" title="Voice control" aria-label="Voice control">
         <svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
       </button>
@@ -536,6 +559,23 @@ main{flex:1;min-height:0;position:relative}
       </select>
     </div>
     <div class="field">
+      <label for="llmUrl">AI assistant: llama.cpp server</label>
+      <div class="field-row"><input id="llmUrl" placeholder="http://192.168.1.79:8080"><button class="btn sm" type="button" id="llmTest">Test</button></div>
+      <small id="llmState">The command bar sends what you say or type to llama-server, which can control devices and answer questions. Leave empty to use Home Assistant Assist only.</small>
+    </div>
+    <div class="field">
+      <label for="llmKey">llama.cpp API key (only if llama-server was started with --api-key)</label>
+      <input id="llmKey" type="password" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="voiceBrain">Commands go to</label>
+      <select id="voiceBrain">
+        <option value="llm">llama.cpp (Home Assistant Assist if it can't be reached)</option>
+        <option value="assist">Home Assistant Assist first, llama.cpp when Assist doesn't understand</option>
+        <option value="assist_only">Home Assistant Assist only</option>
+      </select>
+    </div>
+    <div class="field">
       <label for="voiceLang">Voice language</label>
       <input id="voiceLang" placeholder="en-US">
     </div>
@@ -649,7 +689,8 @@ const nameOf = e => e.attributes?.friendly_name || e.entity_id;
 
 /* ---------- config ---------- */
 const cfg = Object.assign({
-  url: "", token: "", weather: "auto", calendars: [], lang: navigator.language || "en-US", demo: false
+  url: "", token: "", weather: "auto", calendars: [], lang: navigator.language || "en-US", demo: false,
+  llmUrl: "http://192.168.1.79:8080", llmKey: "", brain: "llm"
 }, store.get("cfg", {}));
 // When served from Home Assistant (/local/...), the URL can be blank and the page origin is used.
 const baseUrl = () => (cfg.url || location.origin).replace(/\/+$/, "");
@@ -791,7 +832,7 @@ class DemoClient {
         continue;
       }
       if (service === "toggle") this._set(id, on ? "off" : "on", domainOf(id) === "light" ? {brightness: on ? 0 : 255} : {});
-      else if (service === "turn_on") this._set(id, domainOf(id) === "scene" ? "scening" : "on", data.brightness != null ? {brightness:data.brightness} : (domainOf(id)==="light" && !on ? {brightness:255} : {}));
+      else if (service === "turn_on") this._set(id, domainOf(id) === "scene" ? "scening" : "on", data.brightness_pct != null ? {brightness:Math.round(data.brightness_pct * 2.55)} : data.brightness != null ? {brightness:data.brightness} : (domainOf(id)==="light" && !on ? {brightness:255} : {}));
       else if (service === "turn_off") this._set(id, "off", domainOf(id)==="light" ? {brightness:0} : {});
       else if (service === "lock") this._set(id, "locked");
       else if (service === "unlock") this._set(id, "unlocked");
@@ -1052,7 +1093,7 @@ function tileHtml(e){
 /* Paged tile grid: works out how many tiles fit in the box, and pages instead of scrolling. */
 function animatePager(id){ const p = pagers[id] ||= {page:0}; p.page = 0; p.animate = true; }
 const pagers = {};
-const TILE_MIN_W = 150, TILE_MIN_H = 122, TILE_GAP = 10;
+const TILE_MIN_W = 118, TILE_MIN_H = 118, TILE_GAP = 8;
 function renderPager(el, list, emptyMsg){
   const p = pagers[el.id] ||= {page:0};
   if (!el.firstChild){
@@ -1649,7 +1690,7 @@ function zoneHtml(e){
         <div><div class="tgt">${tgt != null ? esc(tgt) + "°" : "–"}</div><div class="now">Now ${a.current_temperature != null ? esc(a.current_temperature) + "°" : "–"}</div></div></div>
       <button class="btn adj" data-ac="up" aria-label="Raise temperature">+</button>
     </div>
-    <div class="modes">${modes.map(md => `<button data-ac="mode" data-v="${esc(md)}" class="${e.state === md ? "on" : ""}" title="${esc(MODE_META[md]?.[1] || md)}">${MODE_META[md]?.[0] || ""}<span class="ml"> ${esc(MODE_META[md]?.[1] || md)}</span></button>`).join("")}</div>
+    <div class="modes">${modes.map(md => `<button data-ac="mode" data-v="${esc(md)}" class="${e.state === md ? "on" : ""}" title="${esc(MODE_META[md]?.[1] || md)}"><span class="mi">${MODE_META[md]?.[0] || ""}</span><span class="ml">${esc(MODE_META[md]?.[1] || md)}</span></button>`).join("")}</div>
     ${a.fan_modes?.length ? `<div class="fans"><span class="lbl">Fan</span>${a.fan_modes.map(f => `<button data-ac="fan" data-v="${esc(f)}" class="${a.fan_mode === f ? "on" : ""}">${esc(cap(f))}</button>`).join("")}</div>` : ""}
   </div>`;
 }
@@ -1676,7 +1717,8 @@ function renderAC(){
   }
   layoutAC();
 }
-function layoutAC(){
+function layoutAC(){ /* Cards now have a fixed, compact size set in CSS. */ }
+function layoutACFill(){
   const el = $("#acGrid"), n = el.querySelectorAll(".zone").length; if (!n) return;
   const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
   let best = {cols:1, h:0};
@@ -2005,26 +2047,149 @@ function speak(text){
   if (!("speechSynthesis" in window) || !text) return;
   const u = new SpeechSynthesisUtterance(text); u.lang = cfg.lang; speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
+/* ---------- llama.cpp assistant ----------
+   Sends the command plus a compact list of your devices to a llama.cpp server (OpenAI-compatible
+   /v1/chat/completions). The model answers with JSON: a short reply and the Home Assistant service
+   calls to make. Only a safe list of services is allowed, and only for entities that exist. */
+const LLM_SERVICES = {
+  light:["turn_on","turn_off","toggle"], switch:["turn_on","turn_off","toggle"], fan:["turn_on","turn_off","toggle","set_percentage"],
+  input_boolean:["turn_on","turn_off","toggle"], climate:["turn_on","turn_off","set_temperature","set_hvac_mode","set_fan_mode"],
+  cover:["open_cover","close_cover","stop_cover","set_cover_position"], lock:["lock"],
+  media_player:["turn_on","turn_off","media_play","media_pause","media_play_pause","media_next_track","media_previous_track","volume_set","volume_mute"],
+  scene:["turn_on"], script:["turn_on"], vacuum:["start","pause","return_to_base"], button:["press"], input_button:["press"],
+  automation:["turn_on","turn_off","trigger"], humidifier:["turn_on","turn_off","set_humidity"], siren:["turn_on","turn_off"]
+};
+const LLM_SCHEMA = {type:"object", properties:{reply:{type:"string"}, actions:{type:"array", items:{type:"object",
+  properties:{service:{type:"string"}, entity_id:{type:"string"}, data:{type:"object"}}, required:["service","entity_id"]}}}, required:["reply","actions"]};
+let llmHistory = [];
+function homeContext(){
+  const lines = [];
+  for (const e of states.values()){
+    const d = domainOf(e.entity_id), a = e.attributes;
+    if (hiddenEntities.has(e.entity_id) || e.state === "unavailable") continue;
+    const sensor = (d === "sensor" && ["temperature","humidity","power","energy","battery","illuminance"].includes(a.device_class)) || d === "binary_sensor" || d === "weather";
+    if (!LLM_SERVICES[d] && !sensor) continue;
+    let extra = "";
+    if (d === "climate") extra = ` (target ${a.temperature}°, now ${a.current_temperature}°, modes ${(a.hvac_modes || []).join("/")}${a.fan_modes ? `, fan ${a.fan_mode} of ${a.fan_modes.join("/")}` : ""})`;
+    else if (d === "light" && e.state === "on" && a.brightness != null) extra = ` ${Math.round(a.brightness / 2.55)}%`;
+    else if (d === "sensor" && a.unit_of_measurement) extra = " " + a.unit_of_measurement;
+    else if (d === "weather") extra = ` ${a.temperature}${a.temperature_unit || "°"}`;
+    else if (d === "binary_sensor") extra = ` (${prettyState(e)})`;
+    lines.push(`${e.entity_id} | ${nameOf(e)} | ${e.state}${extra}${areaOfEntity[e.entity_id] ? " | " + areaOfEntity[e.entity_id] : ""}`);
+    if (lines.length >= 250) break;
+  }
+  return lines.join("\n");
+}
+const llmBase = () => (cfg.llmUrl || "").trim().replace(/\/+$/, "").replace(/\/v1$/, "");
+function llmBlockedReason(){
+  if (location.protocol === "https:" && /^http:/i.test(llmBase()))
+    return "This dashboard is open over https, so the browser blocks the plain-http llama.cpp address. Open the dashboard over http on your home network, or put llama.cpp behind https.";
+  return null;
+}
+async function llmFetch(path, opts = {}, ms = 90000){
+  const blocked = llmBlockedReason(); if (blocked) throw new Error(blocked);
+  const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), ms);
+  try{
+    const r = await fetch(llmBase() + path, {...opts, signal:ctrl.signal, headers:{"Content-Type":"application/json", ...(cfg.llmKey ? {Authorization:"Bearer " + cfg.llmKey} : {}), ...(opts.headers || {})}});
+    if (!r.ok) throw new Error(`llama.cpp answered ${r.status}${r.status === 401 ? " (check the API key)" : ""}`);
+    return await r.json();
+  }catch(err){
+    if (err.name === "AbortError") throw new Error("llama.cpp took too long to answer.");
+    if (err instanceof TypeError) throw new Error(`Couldn't reach llama.cpp at ${llmBase()}. Is llama-server running and reachable from this device?`);
+    throw err;
+  }finally{ clearTimeout(t); }
+}
+async function askLlm(text){
+  const sys = `You are the voice assistant of a family home dashboard connected to Home Assistant. Now: ${new Date().toLocaleString()}.
+Always answer with JSON only: {"reply": "<short, friendly spoken answer, 1-2 sentences>", "actions": [{"service": "<domain>.<service>", "entity_id": "<entity_id from the list>", "data": {}}]}
+Add actions only when the user wants to control something, otherwise "actions": []. Use one action per entity, and only entity ids from the list below.
+Allowed services: ${Object.entries(LLM_SERVICES).map(([d, v]) => `${d}: ${v.join(", ")}`).join("; ")}.
+Data examples: light.turn_on {"brightness_pct": 40}; climate.set_temperature {"temperature": 24}; climate.set_hvac_mode {"hvac_mode": "cool"}; climate.set_fan_mode {"fan_mode": "low"}; cover.set_cover_position {"position": 50}; media_player.volume_set {"volume_level": 0.3}; fan.set_percentage {"percentage": 50}.
+Never unlock doors or disarm alarms: say that has to be done by hand. You can also answer general questions briefly.
+Devices (entity_id | name | state | room):
+${homeContext()}`;
+  const body = {model:cfg.llmModel || "local", temperature:.2, max_tokens:500, stream:false,
+    messages:[{role:"system", content:sys}, ...llmHistory.slice(-8), {role:"user", content:text}],
+    response_format:{type:"json_object", schema:LLM_SCHEMA}};
+  let j;
+  try{ j = await llmFetch("/v1/chat/completions", {method:"POST", body:JSON.stringify(body)}); }
+  catch(err){
+    // Older llama-server builds reject response_format; retry without it.
+    if (/answered 400|answered 500/.test(err.message)){ delete body.response_format; j = await llmFetch("/v1/chat/completions", {method:"POST", body:JSON.stringify(body)}); }
+    else throw err;
+  }
+  const raw = (j.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  let parsed = null;
+  try{ parsed = JSON.parse(raw); }catch{ const m = raw.match(/\{[\s\S]*\}/); if (m) try{ parsed = JSON.parse(m[0]); }catch{} }
+  if (!parsed || typeof parsed !== "object") parsed = {reply:raw || "Sorry, I didn't get an answer.", actions:[]};
+  llmHistory.push({role:"user", content:text}, {role:"assistant", content:JSON.stringify(parsed)}); llmHistory = llmHistory.slice(-12);
+  const done = [], skipped = [];
+  for (const a of Array.isArray(parsed.actions) ? parsed.actions : []){
+    let [dom, svc] = String(a?.service || "").split(".");
+    for (const id of [].concat(a?.entity_id || [])){
+      const d = dom === "homeassistant" ? domainOf(id) : dom;
+      if (!states.has(id) || domainOf(id) !== d || !LLM_SERVICES[d]?.includes(svc)){ skipped.push(`${a.service} ${id}`); continue; }
+      try{ await ha.callService(d, svc, id, a.data && typeof a.data === "object" && !Array.isArray(a.data) ? a.data : {}); done.push(`${svc.replace(/_/g, " ")}: ${nameOf(states.get(id))}`); }
+      catch(err){ skipped.push(`${a.service} ${id} (${err.message})`); }
+    }
+  }
+  return {reply:String(parsed.reply || (done.length ? "Done." : "")), done, skipped};
+}
+
+/* chat panel under the command bar */
+let chatLog = [], chatHideT;
+function renderChat(){
+  const el = $("#chat");
+  el.querySelector(".chat-log").innerHTML = chatLog.map(m => `<div class="msg ${m.who}">${m.who === "ai" && m.src ? `<span class="msrc">${esc(m.src)}</span>` : ""}${m.thinking ? `<span class="dots"><i></i><i></i><i></i></span>` : esc(m.text)}${m.meta ? `<div class="meta">${m.meta.map(x => esc(x)).join("<br>")}</div>` : ""}</div>`).join("");
+  el.querySelector(".chat-log").scrollTop = 1e6;
+}
+function showChat(autoHide){
+  $("#chat").hidden = false; clearTimeout(chatHideT);
+  if (autoHide && !$("#chat").matches(":hover")) chatHideT = setTimeout(() => { if (!$("#chat").matches(":hover") && document.activeElement !== $("#voiceInput")) $("#chat").hidden = true; }, 12000);
+}
+function chatPush(m){ chatLog.push(m); chatLog = chatLog.slice(-30); renderChat(); showChat(false); return m; }
+
+async function viaAssist(text){
+  try{
+    const r = await ha.converse(text, cfg.lang.split("-")[0], convId);
+    convId = r.conversation_id || convId;
+    const speech = r.response?.speech?.plain?.speech;
+    if (r.response?.response_type === "error"){ const local = runLocalIntent(text); return local ? {reply:local, ok:true} : {reply:speech, ok:false}; }
+    return {reply:speech || "Done.", ok:true};
+  }catch{ const local = runLocalIntent(text); return {reply:local, ok:!!local}; }
+}
 async function handleCommand(text, spoken){
   text = text.trim(); if (!text) return;
-  $("#voiceInput").value = text;
-  let reply = null;
+  $("#voiceInput").value = "";
+  chatPush({who:"me", text});
+  const ai = chatPush({who:"ai", thinking:true});
+  let reply = null, src = "", meta = null;
+  const useLlm = !!llmBase() && cfg.brain !== "assist_only";
   // Notes and "show …" are dashboard features, so handle them here first.
-  if (/^(add (a )?note|note|remember|show|go to|open (the |my )?(home|cameras?|calendar|devices?|notes|weather|lights?|switch|ac|aircon|air con|photos?|pictures|drawing|whiteboard))/i.test(text)) reply = runLocalIntent(text);
+  if (/^(add (a )?note|note|remember|show|go to|open (the |my )?(home|cameras?|calendar|devices?|notes|weather|lights?|switch|ac|aircon|air con|photos?|pictures|drawing|whiteboard))/i.test(text)){ reply = runLocalIntent(text); src = "Dashboard"; }
+  if (!reply && useLlm && cfg.brain !== "assist"){
+    try{ const r = await askLlm(text); reply = r.reply; src = "llama.cpp"; meta = [...r.done.map(x => "✓ " + x), ...r.skipped.map(x => "✗ skipped " + x)]; if (!meta.length) meta = null; }
+    catch(err){ meta = ["llama.cpp: " + err.message, "Falling back to Home Assistant Assist."]; }
+  }
   if (!reply && ha){
-    try{
-      const r = await ha.converse(text, cfg.lang.split("-")[0], convId);
-      convId = r.conversation_id || convId;
-      const speech = r.response?.speech?.plain?.speech;
-      if (r.response?.response_type === "error") reply = runLocalIntent(text) || speech;
-      else reply = speech || "Done.";
-    }catch{ reply = runLocalIntent(text); }
+    const r = await viaAssist(text);
+    if (r.ok || !useLlm || cfg.brain !== "assist"){ reply = r.reply; src = ha instanceof DemoClient ? "Demo" : "Home Assistant"; }
+    else {
+      try{ const l = await askLlm(text); reply = l.reply; src = "llama.cpp"; meta = [...l.done.map(x => "✓ " + x), ...l.skipped.map(x => "✗ skipped " + x)]; if (!meta.length) meta = null; }
+      catch(err){ reply = r.reply; meta = ["llama.cpp: " + err.message]; src = "Home Assistant"; }
+    }
   }
   reply = reply || "Sorry, I couldn't do that.";
-  toast(reply, 4500); if (spoken) speak(reply);
-  setTimeout(() => { if ($("#voiceInput").value === text) $("#voiceInput").value = ""; }, 2500);
+  Object.assign(ai, {thinking:false, text:reply, src, meta}); renderChat(); showChat(true);
+  if (spoken) speak(reply);
 }
 $("#voiceForm").addEventListener("submit", ev => { ev.preventDefault(); handleCommand($("#voiceInput").value, false); });
+$("#voiceInput").addEventListener("focus", () => { if (chatLog.length){ renderChat(); showChat(false); } });
+$("#chatClose").onclick = () => { $("#chat").hidden = true; };
+$("#chatClear").onclick = () => { chatLog = []; llmHistory = []; convId = null; renderChat(); };
+document.addEventListener("pointerdown", ev => { if (!$("#chat").hidden && !ev.target.closest("#voiceForm")) $("#chat").hidden = true; });
+function updateBrainLabel(){ $("#chatBrain").textContent = !llmBase() || cfg.brain === "assist_only" ? "Home Assistant Assist" : cfg.brain === "assist" ? "Assist, then llama.cpp" : "llama.cpp"; }
+updateBrainLabel();
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false;
@@ -2138,6 +2303,7 @@ function openSettings(){
 }
 function openSettingsNow(){
   $("#pinNew").value = ""; $("#lockAfter").value = String(lockAfter); updatePinUi();
+  $("#llmUrl").value = cfg.llmUrl; $("#llmKey").value = cfg.llmKey; $("#voiceBrain").value = cfg.brain;
   $("#haUrl").value = cfg.url; $("#haToken").value = cfg.token; $("#voiceLang").value = cfg.lang;
   fillSettingsLists(); $("#settings").classList.add("open");
 }
@@ -2151,11 +2317,19 @@ $("#saveSettings").onclick = () => {
     pinCfg = {hash:hashPin(newPin, salt), salt, len:newPin.length}; store.set("pin", pinCfg); toast("PIN set. Use the lock button to lock now.");
   }
   lockAfter = +$("#lockAfter").value; store.set("lockAfter", lockAfter); updatePinUi();
+  cfg.llmUrl = $("#llmUrl").value.trim(); cfg.llmKey = $("#llmKey").value.trim(); cfg.brain = $("#voiceBrain").value; llmHistory = []; updateBrainLabel();
   cfg.url = $("#haUrl").value.trim(); cfg.token = $("#haToken").value.trim(); cfg.lang = $("#voiceLang").value.trim() || "en-US";
   cfg.weather = $("#weatherEntity").value || "auto";
   cfg.calendars = [...$("#calEntities").selectedOptions].map(o => o.value);
   cfg.demo = !cfg.token; store.set("cfg", cfg);
   $("#settings").classList.remove("open"); start();
+};
+$("#llmTest").onclick = async () => {
+  const prev = {url:cfg.llmUrl, key:cfg.llmKey}; cfg.llmUrl = $("#llmUrl").value.trim(); cfg.llmKey = $("#llmKey").value.trim();
+  $("#llmState").textContent = "Testing…";
+  try{ const j = await llmFetch("/v1/models", {}, 8000); const m = j.data?.[0]?.id || j.models?.[0]?.name || "a model"; $("#llmState").textContent = `✓ Connected. llama.cpp is serving ${m}.`; }
+  catch(err){ $("#llmState").textContent = "✗ " + err.message; }
+  finally{ cfg.llmUrl = prev.url; cfg.llmKey = prev.key; }
 };
 $("#demoBtn").onclick = () => { cfg.demo = true; store.set("cfg", cfg); $("#settings").classList.remove("open"); start(); };
 
