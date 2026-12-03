@@ -1843,13 +1843,13 @@ async function crawlHaMedia(root, max = 5000, onProgress){
   const worker = async () => {
     while (queue.length && out.length < max && folders < 1500){
       const {id, depth} = queue.shift(); folders++;
-      let node; try{ node = await ha.send({type:"media_source/browse_media", media_content_id:id}); }catch{ continue; }
+      let node; try{ node = await Promise.race([ha.send({type:"media_source/browse_media", media_content_id:id}), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 20000))]); }catch{ continue; }
       for (const ch of node.children || []){
         const isImg = ch.media_class === "image" || /^image\//.test(ch.media_content_type || "");
         if (isImg && (PHOTO_EXT.test(ch.title || "") || !/\.[a-z0-9]{2,5}$/i.test(ch.title || ""))) out.push({kind:"ha", id:ch.media_content_id, title:(ch.title || "").replace(/\.[^.]+$/, "")});
         else if (ch.can_expand && depth < 10 && !SKIP_DIR.test(ch.title || "")) queue.push({id:ch.media_content_id, depth:depth + 1});
       }
-      onProgress?.(out.length);
+      onProgress?.(out.length, out);
     }
   };
   // Keep a few requests in flight; new folders keep arriving while workers run.
@@ -1858,7 +1858,7 @@ async function crawlHaMedia(root, max = 5000, onProgress){
 }
 function shuffled(list){ const l = list.slice(); for (let i = l.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }
 async function loadPhotos(){
-  let list = [];
+  let list = [], early = false;
   if (photoCfg.ha && photoCfg.haFolder && ha instanceof HAClient){
     // Use the saved list right away (scanning a NAS can take a while), then refresh it in the background.
     const cache = store.get("haPhotoCache", null);
@@ -1868,7 +1868,13 @@ async function loadPhotos(){
       $("#haCount").textContent = `${cache.items.length} photos found in this folder.`;
     }
     const scan = async () => {
-      const items = await crawlHaMedia(photoCfg.haFolder, 5000, n => { if (!list.length) $("#haCount").textContent = `Scanning… ${n} photos so far`; });
+      const items = await crawlHaMedia(photoCfg.haFolder, 5000, (n, found) => {
+        if (list.length) return;
+        $("#haCount").textContent = `Scanning… ${n} photos so far`;
+        if (!$("#phEmpty").hidden) $("#phEmpty").querySelector("b").textContent = `Loading photos from your NAS… ${n} found`;
+        // Start the slideshow as soon as a few photos are found; the rest are added when the scan ends.
+        if (!early && n >= 10){ early = true; photoList = shuffled(found); photoIdx = -1; if (currentView === "photos") showPhoto(1); }
+      });
       $("#haCount").textContent = items.length ? `${items.length} photos found in this folder.` : "No photos found in this folder or its subfolders.";
       try{ store.set("haPhotoCache", {folder:photoCfg.haFolder, ts:Date.now(), items}); }catch{ /* storage full: just don't cache */ }
       return items;
@@ -1887,7 +1893,7 @@ async function loadPhotos(){
   }
   if (!list.length && ha instanceof DemoClient) list = DEMO_PHOTOS.slice();
   if (photoCfg.shuffle) list = shuffled(list);
-  photoList = list; photoIdx = -1; photosLoaded = true;
+  photoList = list; if (!early) photoIdx = -1; photosLoaded = true;
   $("#phEmpty").hidden = !!list.length;
 }
 async function photoUrl(item){
