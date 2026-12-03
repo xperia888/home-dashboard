@@ -1,0 +1,55 @@
+# Home Dashboard
+
+A single-file dashboard (`index.html`, no build step) for Home Assistant with:
+
+- **Devices**: every entity from Home Assistant, live over the WebSocket API, grouped by room or type, with search, favorites (★) and filters. Tap lights, switches, fans and helpers to toggle them. Lights get a brightness slider, thermostats get +/−, covers get Open/Stop/Close, locks get Lock/Unlock (unlock needs a second tap), media players get Play/Pause and volume, vacuums get Start/Dock, and scenes and scripts run on tap.
+- **Weather**: a Home Assistant weather entity with a 5-day forecast, or Open-Meteo (free, no key) at your home's location.
+- **Calendar**: a full month view with event titles, plus today's and upcoming events from your Home Assistant calendars (Google, CalDAV, local and so on).
+- **Notes**: a quick to-do style list, saved in the browser you use.
+- **Cameras**: live MJPEG streams from every `camera.*` entity through Home Assistant's camera proxy. Tap one to view it full size.
+- **Voice control**: tap the mic, or type into the command bar. Commands go to Home Assistant **Assist**, so anything Assist understands works ("turn off the kitchen lights", "set the thermostat to 21", "what's the temperature in the living room"). Replies are spoken aloud. The dashboard also handles "note buy milk" and "show cameras" itself, and falls back to its own parser for on/off, lock, open/close, scenes and the thermostat if Assist doesn't understand.
+
+Everything fits on one screen without scrolling. The dashboard is split into tabs:
+
+- **Home**: weather, today's events, notes, and your favorite devices.
+- **Devices**: a tab for each room (or each device type), with search. Tiles are sized to fill the screen. When there are more than fit, swipe, use the arrow keys or scroll the mouse wheel to flip pages.
+- **Cameras**: every camera, sized as large as the screen allows.
+- **Calendar**: a full month with event titles, and the selected day's events beside it.
+
+On phones, Notes gets its own tab and Home shows the weather and quick controls. Saying or typing "show cameras" or "show calendar" switches tabs. Add `?view=devices` (or `cams`, `cal`) to the address to open a tab directly, which is handy for a wall tablet.
+
+Until you connect it, the dashboard runs on **demo data**, so you can try everything right away.
+
+## Install (recommended: served by Home Assistant)
+
+1. Copy `index.html` to your Home Assistant config folder as `/config/www/dashboard/index.html` (create `www` if it doesn't exist; use the File editor, Samba or Studio Code Server add-on). Restart Home Assistant if `www` was new.
+2. Open `http://<your-ha-address>:8123/local/dashboard/index.html`.
+3. In Home Assistant, open your profile → **Security** → **Long-lived access tokens** → **Create token**, and copy it.
+4. On the dashboard, open **Settings** (gear icon), leave the URL empty, paste the token and press **Save & connect**.
+
+To show it in the Home Assistant sidebar, go to **Settings → Dashboards → Add dashboard → Webpage** and enter `/local/dashboard/index.html`.
+
+## Running it somewhere else
+
+You can also open `index.html` from any web server or a tablet. Put your Home Assistant URL (for example `http://homeassistant.local:8123`) in Settings. For the calendar to load from a different address, allow that address in `configuration.yaml`:
+
+```yaml
+http:
+  cors_allowed_origins:
+    - http://your-dashboard-address
+```
+
+Devices, cameras, weather and voice work without this. Only the calendar uses a REST call.
+
+## Voice notes
+
+- Browsers only allow the microphone on **https://** or **localhost**. If you open Home Assistant over plain `http://` on your network, the mic button will tell you so. Typed commands still work. Use your HTTPS address (Nabu Casa, or your own certificate) to enable the mic.
+- Speech recognition works in Chrome, Edge and Safari. Firefox doesn't support it, so type commands there.
+- Set the voice language in Settings (for example `en-US`, `en-GB`, `hi-IN`).
+
+## Good to know
+
+- The token is stored in that browser's local storage. On a shared wall tablet, consider creating a separate Home Assistant user for the dashboard.
+- Grouping by room needs an admin user's token. With a non-admin token, everything shows under "No room" and grouping by type still works.
+- Hidden, disabled and diagnostic entities are left out, the same way Home Assistant hides them.
+- You can pre-load settings with `index.html?url=http://ha.local:8123&token=YOUR_TOKEN`. The values are saved and removed from the address bar.

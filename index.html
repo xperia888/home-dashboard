@@ -1,0 +1,1191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Home Dashboard</title>
+<style>
+:root{
+  --bg:#0f1216; --panel:#171b21; --panel-2:#1e232b; --line:#2a303a;
+  --text:#e8ebf0; --muted:#8b94a3; --accent:#f5a524; --accent-2:#4f8cff;
+  --ok:#3ecf8e; --bad:#ff5d5d; --radius:16px; --shadow:0 1px 2px rgba(0,0,0,.3);
+  --gap:12px;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#eef1f5; --panel:#ffffff; --panel-2:#f4f6f9; --line:#dde2e9;
+    --text:#161a20; --muted:#5f6b7a; --shadow:0 1px 3px rgba(20,30,50,.08);
+  }
+}
+:root[data-theme="light"]{
+  --bg:#eef1f5; --panel:#ffffff; --panel-2:#f4f6f9; --line:#dde2e9;
+  --text:#161a20; --muted:#5f6b7a; --shadow:0 1px 3px rgba(20,30,50,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.app{height:100vh;height:100dvh;display:flex;flex-direction:column;padding:12px 16px;gap:10px;max-width:1800px;margin:0 auto}
+
+/* header */
+header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:none}
+.clock{font-size:34px;font-weight:600;letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1}
+.date{color:var(--muted);font-size:13px}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:13px;color:var(--muted);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)} .dot.demo{background:var(--accent)}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:8px 14px}
+.btn:hover{border-color:var(--muted)}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.primary{background:var(--accent-2);border-color:var(--accent-2);color:#fff}
+.btn.icon{padding:8px 10px;line-height:0}
+.btn.sm{padding:4px 10px;font-size:13px;border-radius:9px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* tabs */
+nav.tabs{display:flex;gap:6px;flex:none;overflow-x:auto;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+.tab{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:8px 16px;white-space:nowrap;font-weight:500}
+.tab.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.tab .badge{font-size:12px;opacity:.65}
+.tab.phone-only{display:none}
+#view-notes{flex-direction:column}
+#view-notes .card{flex:1}
+
+main{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;display:none}
+.view.on{display:flex}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);min-width:0;min-height:0;display:flex;flex-direction:column}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;display:flex;align-items:center;gap:8px;flex:none}
+.card h2 .spacer{flex:1}
+.card h2 .aside{text-transform:none;letter-spacing:0}
+.empty{color:var(--muted);font-size:14px;padding:8px 0}
+
+/* home view */
+#view-home{display:none;flex-direction:column;gap:var(--gap)}
+#view-home.on{display:flex}
+.home-top{display:grid;grid-template-columns:1.1fr 1.2fr 1fr;gap:var(--gap);flex:0 0 auto;height:min(42%,330px)}
+.home-bottom{flex:1;min-height:0}
+
+/* weather */
+.w-now{display:flex;align-items:center;gap:14px}
+.w-temp{font-size:46px;font-weight:600;letter-spacing:-2px;line-height:1}
+.w-icon{font-size:46px;line-height:1}
+.w-meta{color:var(--muted);font-size:13px}
+.w-days{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:auto;padding-top:10px}
+.w-day{background:var(--panel-2);border-radius:12px;padding:6px 2px;text-align:center;font-size:12px}
+.w-day b{display:block;font-size:18px;margin:1px 0}
+.w-day span{color:var(--muted)}
+
+/* events */
+.events{display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0;flex:1}
+.ev{display:flex;gap:10px;align-items:flex-start;background:var(--panel-2);border-radius:10px;padding:7px 10px;font-size:13px;flex:none}
+.ev .bar{width:4px;align-self:stretch;border-radius:4px;background:var(--accent)}
+.ev .t{color:var(--muted);font-size:12px}
+.sub{font-size:12px;color:var(--muted);font-weight:600;margin:4px 0 2px;flex:none}
+
+/* notes */
+.note-add{display:flex;gap:6px;margin-bottom:8px;flex:none}
+.note-add input{flex:1;min-width:0;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.notes{display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0;flex:1}
+.note{background:var(--panel-2);border-radius:10px;padding:6px 10px;display:flex;gap:8px;align-items:flex-start;border-left:4px solid var(--accent);flex:none;font-size:14px}
+.note.done .txt{text-decoration:line-through;color:var(--muted)}
+.note .txt{flex:1;white-space:pre-wrap;word-break:break-word;outline:none}
+.note button{background:none;border:0;color:var(--muted);padding:2px;line-height:0}
+.note input[type=checkbox]{margin-top:3px;accent-color:var(--accent)}
+
+/* tile pager (fits tiles to the space, pages instead of scrolling) */
+.pager{display:flex;flex-direction:column;flex:1;min-height:0}
+.pager-grid{flex:1;min-height:0;display:grid;gap:10px;touch-action:pan-y}
+.pager-nav{display:flex;align-items:center;justify-content:center;gap:10px;padding-top:8px;flex:none}
+.pager-nav[hidden]{display:none}
+.pdots{display:flex;gap:6px}
+.pdots i{width:8px;height:8px;border-radius:50%;background:var(--line);cursor:pointer}
+.pdots i.on{background:var(--accent)}
+
+.tile{background:var(--panel-2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;position:relative;text-align:left;transition:background .15s,border-color .15s;min-width:0;min-height:0;overflow:hidden}
+.tile.toggleable{cursor:pointer}
+.tile.active{background:color-mix(in srgb,var(--accent) 18%,var(--panel-2));border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.tile.unavail{opacity:.45}
+.tile .ic{font-size:22px;line-height:1}
+.tile .nm{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:14px}
+.tile .st{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .row{display:flex;gap:4px;margin-top:auto;align-items:center}
+.tile .row .btn{flex:1;padding:3px 4px;min-width:0}
+.tile input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+.tile .star{position:absolute;top:6px;right:6px;background:none;border:0;color:var(--muted);font-size:15px;padding:2px;line-height:1;opacity:.45}
+.tile .star.on{color:var(--accent);opacity:1}
+
+/* devices view */
+#view-devices{flex-direction:column;gap:10px}
+.dev-tools{display:flex;gap:8px;align-items:center;flex:none;flex-wrap:wrap}
+.dev-tools input,.dev-tools select{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+#devSearch{flex:1;min-width:140px;max-width:340px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--panel);padding:7px 12px}
+.seg button.on{background:var(--text);color:var(--bg)}
+.chips{display:flex;gap:6px;overflow-x:auto;flex:none;scrollbar-width:thin;padding-bottom:2px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 14px;font-size:13px;white-space:nowrap}
+.chip.on{background:var(--accent);color:#111;border-color:var(--accent)}
+.chip span{opacity:.6}
+
+/* cameras view */
+#view-cams{flex-direction:column}
+.cams{flex:1;min-height:0;display:grid;gap:10px}
+.cam{position:relative;border-radius:12px;overflow:hidden;background:#000;cursor:zoom-in;min-height:0}
+.cam img{width:100%;height:100%;object-fit:cover;display:block}
+.cam .lbl{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;padding:3px 8px;border-radius:6px}
+.cam .live{position:absolute;right:8px;top:8px;background:var(--bad);color:#fff;font-size:11px;padding:2px 6px;border-radius:5px;font-weight:600}
+
+/* calendar view */
+#view-cal{gap:var(--gap)}
+#view-cal .card:first-child{flex:2}
+#view-cal .card:last-child{flex:1;min-width:240px}
+.cal-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex:none}
+.cal-head strong{flex:1;font-size:17px}
+.cal-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:auto repeat(6,1fr);gap:4px;font-size:13px}
+.cal-grid .dow{color:var(--muted);text-align:center;font-size:12px}
+.cal-grid .d{border-radius:8px;background:var(--panel-2);padding:4px 6px;cursor:pointer;border:1px solid transparent;overflow:hidden;min-height:0;display:flex;flex-direction:column;gap:2px}
+.cal-grid .d.other{opacity:.35}
+.cal-grid .d.today{border-color:var(--accent)}
+.cal-grid .d.sel{background:color-mix(in srgb,var(--accent-2) 30%,var(--panel-2));border-color:var(--accent-2)}
+.cal-grid .d .e{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:4px;padding:0 4px;color:#111}
+
+/* voice */
+.voice-bar{display:flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 14px;min-width:220px;flex:0 1 420px}
+.voice-bar input{flex:1;border:0;background:none;outline:none;min-width:0}
+.mic{width:36px;height:36px;border-radius:50%;border:0;background:var(--accent-2);color:#fff;display:grid;place-items:center;flex:none}
+.mic.listening{background:var(--bad);animation:pulse 1.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,93,93,.6)}100%{box-shadow:0 0 0 14px rgba(255,93,93,0)}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;max-width:min(92vw,560px);z-index:50;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
+.modal.open{display:flex}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto}
+.modal h3{margin:0 0 12px}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:14px}
+.field small{color:var(--muted)}
+.field input,.field select{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.field select[multiple]{min-height:90px}
+.modal .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap}
+.cam-full{width:100%;max-height:75vh;object-fit:contain;border-radius:12px;display:block;background:#000}
+
+/* small screens: the Home overview stacks and may scroll; devices still page */
+@media (max-width:900px){
+  .home-top{grid-template-columns:1fr 1fr;height:auto}
+  .home-top .c-notes{grid-column:span 2;max-height:200px}
+  .home-top .card{min-height:180px}
+  #view-cal{flex-direction:column}
+  #view-cal .card:last-child{flex:0 0 32%;min-width:0}
+}
+@media (max-width:640px){
+  .app{padding:10px}
+  .clock{font-size:26px}
+  .voice-bar{order:5;flex:1 1 100%}
+  header.top{gap:8px}
+  #status span:last-child{display:none}
+  #status{padding:9px}
+  .tab{padding:7px 12px}
+  .tab.phone-only{display:inline-flex}
+  #homeDevHint{display:none}
+  /* Home on a phone: weather + quick controls. Today is in Calendar, notes get their own tab. */
+  .home-top{grid-template-columns:1fr;height:auto}
+  .home-top .card{min-height:0}
+  .home-top .c-today{display:none}
+  .w-temp,.w-icon{font-size:36px}
+  .w-days{padding-top:8px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="date"></div>
+    </div>
+    <div class="spacer"></div>
+    <form class="voice-bar" id="voiceForm" autocomplete="off">
+      <input id="voiceInput" placeholder='Try "turn off the kitchen lights"' aria-label="Command">
+      <button type="button" class="mic" id="micBtn" title="Voice control" aria-label="Voice control">
+        <svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+    </form>
+    <span class="pill" id="status"><span class="dot"></span><span>Not connected</span></span>
+    <button class="btn icon" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">
+      <svg class="i" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+    <button class="btn icon" id="settingsBtn" title="Settings" aria-label="Settings">
+      <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </header>
+
+  <nav class="tabs" id="tabs" role="tablist">
+    <button class="tab on" data-view="home" role="tab">🏠 Home</button>
+    <button class="tab" data-view="devices" role="tab">💡 Devices <span class="badge" id="devBadge"></span></button>
+    <button class="tab" data-view="cams" role="tab">📷 Cameras <span class="badge" id="camBadge"></span></button>
+    <button class="tab" data-view="cal" role="tab">📅 Calendar</button>
+    <button class="tab phone-only" data-view="notes" role="tab">📝 Notes</button>
+  </nav>
+
+  <main>
+    <!-- HOME: weather, today, notes, favorite devices -->
+    <section class="view on" id="view-home">
+      <div class="home-top">
+        <div class="card c-weather">
+          <h2>Weather<span class="spacer"></span><span class="aside" id="weatherSrc"></span></h2>
+          <div id="weather" style="display:flex;flex-direction:column;flex:1;min-height:0"><div class="empty">Loading weather…</div></div>
+        </div>
+        <div class="card c-today">
+          <h2>Today<span class="spacer"></span><button class="btn sm" data-goto="cal">Calendar</button></h2>
+          <div class="events" id="todayEvents"></div>
+        </div>
+        <div class="card c-notes">
+          <h2>Notes<span class="spacer"></span><button class="btn sm" id="clearDone">Clear done</button></h2>
+          <form class="note-add" id="noteForm">
+            <input id="noteInput" placeholder="Add a note…" aria-label="New note">
+            <button class="btn primary sm">Add</button>
+          </form>
+          <div class="notes" id="notes"></div>
+        </div>
+      </div>
+      <div class="card home-bottom">
+        <h2><span id="homeDevTitle">Favorites</span><span class="spacer"></span><span class="aside" id="homeDevHint"></span><button class="btn sm" data-goto="devices">All devices</button></h2>
+        <div class="pager" id="homePager"></div>
+      </div>
+    </section>
+
+    <!-- DEVICES: room/type tabs + paged tile grid -->
+    <section class="view" id="view-devices">
+      <div class="dev-tools">
+        <div class="seg" id="groupSeg">
+          <button data-g="area">Rooms</button><button data-g="domain">Types</button>
+        </div>
+        <input id="devSearch" type="search" placeholder="Search devices…" aria-label="Search devices">
+        <label class="pill" style="cursor:pointer"><input type="checkbox" id="hideUnavail" checked> Hide unavailable</label>
+        <span class="spacer"></span>
+        <span class="pill" id="devCount"></span>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="pager" id="devPager"></div>
+    </section>
+
+    <!-- CAMERAS: all cameras sized to fit -->
+    <section class="view" id="view-cams">
+      <div class="cams" id="cams"></div>
+    </section>
+
+    <!-- NOTES (phones only; on larger screens notes sit on Home) -->
+    <section class="view" id="view-notes"></section>
+
+    <!-- CALENDAR -->
+    <section class="view" id="view-cal">
+      <div class="card">
+        <div class="cal-head">
+          <button class="btn sm" id="calPrev" aria-label="Previous month">‹</button>
+          <strong id="calTitle"></strong>
+          <button class="btn sm" id="calToday">Today</button>
+          <button class="btn sm" id="calNext" aria-label="Next month">›</button>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+      <div class="card">
+        <h2 id="dayTitle">Selected day</h2>
+        <div class="events" id="dayEvents"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="settings">
+  <div class="box">
+    <h3>Settings</h3>
+    <div class="field">
+      <label for="haUrl">Home Assistant URL</label>
+      <input id="haUrl" placeholder="http://homeassistant.local:8123">
+      <small>Leave empty when this page is served by Home Assistant itself (from /config/www).</small>
+    </div>
+    <div class="field">
+      <label for="haToken">Long-lived access token</label>
+      <input id="haToken" type="password" placeholder="eyJhbGciOi…">
+      <small>Create one in Home Assistant: your profile → Security → Long-lived access tokens.</small>
+    </div>
+    <div class="field">
+      <label for="weatherEntity">Weather source</label>
+      <select id="weatherEntity"></select>
+      <small>Uses a Home Assistant weather entity, or Open-Meteo (free, no key) at your home's location.</small>
+    </div>
+    <div class="field">
+      <label for="calEntities">Calendars to show</label>
+      <select id="calEntities" multiple></select>
+      <small>None selected shows all calendars.</small>
+    </div>
+    <div class="field">
+      <label for="voiceLang">Voice language</label>
+      <input id="voiceLang" placeholder="en-US">
+    </div>
+    <div class="actions">
+      <button class="btn" id="demoBtn">Use demo data</button>
+      <span class="spacer"></span>
+      <button class="btn" id="closeSettings">Cancel</button>
+      <button class="btn primary" id="saveSettings">Save &amp; connect</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="camModal"><div class="box" style="width:min(1100px,100%)">
+  <h3 id="camModalTitle"></h3><img class="cam-full" id="camModalImg" alt="">
+  <div class="actions"><button class="btn" id="camModalClose">Close</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("hd."+k); return v == null ? d : JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem("hd."+k, JSON.stringify(v)); }catch{} }
+};
+let toastTimer;
+function toast(msg, ms = 3500){
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), ms);
+}
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const domainOf = id => id.split(".")[0];
+const nameOf = e => e.attributes?.friendly_name || e.entity_id;
+
+/* ---------- config ---------- */
+const cfg = Object.assign({
+  url: "", token: "", weather: "auto", calendars: [], lang: navigator.language || "en-US", demo: false
+}, store.get("cfg", {}));
+// When served from Home Assistant (/local/...), the URL can be blank and the page origin is used.
+const baseUrl = () => (cfg.url || location.origin).replace(/\/+$/, "");
+
+/* ---------- Home Assistant WebSocket client ---------- */
+class HAClient {
+  constructor(url, token){ this.url = url; this.token = token; this.id = 1; this.pending = new Map(); this.subs = new Map(); }
+  connect(){
+    return new Promise((resolve, reject) => {
+      const wsUrl = this.url.replace(/^http/, "ws") + "/api/websocket";
+      let ws;
+      try{ ws = new WebSocket(wsUrl); }catch(e){ return reject(e); }
+      this.ws = ws;
+      ws.onmessage = ev => {
+        const m = JSON.parse(ev.data);
+        if (m.type === "auth_required") ws.send(JSON.stringify({type:"auth", access_token:this.token}));
+        else if (m.type === "auth_ok") resolve();
+        else if (m.type === "auth_invalid") reject(new Error("Token was rejected: " + (m.message || "")));
+        else if (m.type === "result"){
+          const p = this.pending.get(m.id); if (!p) return; this.pending.delete(m.id);
+          m.success ? p.resolve(m.result) : p.reject(new Error(m.error?.message || "Request failed"));
+        } else if (m.type === "event"){ this.subs.get(m.id)?.(m.event); }
+      };
+      ws.onerror = () => reject(new Error("Could not reach " + wsUrl));
+      ws.onclose = () => { this.onclose?.(); for (const p of this.pending.values()) p.reject(new Error("Connection closed")); this.pending.clear(); };
+    });
+  }
+  send(msg){
+    return new Promise((resolve, reject) => {
+      const id = this.id++; this.pending.set(id, {resolve, reject});
+      this.ws.send(JSON.stringify({...msg, id}));
+    });
+  }
+  async subscribe(event_type, cb){
+    const id = this.id; this.subs.set(id, cb);
+    await this.send({type:"subscribe_events", event_type});
+  }
+  getStates(){ return this.send({type:"get_states"}); }
+  getConfig(){ return this.send({type:"get_config"}); }
+  async registries(){
+    const [areas, devices, entities] = await Promise.all([
+      this.send({type:"config/area_registry/list"}),
+      this.send({type:"config/device_registry/list"}),
+      this.send({type:"config/entity_registry/list"})
+    ]);
+    return {areas, devices, entities};
+  }
+  callService(domain, service, entity_id, data = {}){
+    return this.send({type:"call_service", domain, service, service_data:data, target: entity_id ? {entity_id} : undefined});
+  }
+  async forecast(entity_id){
+    for (const type of ["daily", "twice_daily", "hourly"]){
+      try{
+        const r = await this.send({type:"call_service", domain:"weather", service:"get_forecasts",
+          service_data:{type}, target:{entity_id}, return_response:true});
+        const f = r?.response?.[entity_id]?.forecast;
+        if (f?.length) return f;
+      }catch{}
+    }
+    return [];
+  }
+  converse(text, language, conversation_id){
+    return this.send({type:"conversation/process", text, language, conversation_id});
+  }
+  async calendarEvents(entity_id, start, end){
+    const u = `${baseUrl()}/api/calendars/${entity_id}?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`;
+    const r = await fetch(u, {headers:{Authorization:"Bearer " + this.token}});
+    if (!r.ok) throw new Error("Calendar " + r.status);
+    return r.json();
+  }
+  cameraUrl(e, stream){
+    const pic = e.attributes.entity_picture; if (!pic) return "";
+    const p = stream ? pic.replace("/api/camera_proxy/", "/api/camera_proxy_stream/") : pic + "&t=" + Date.now();
+    return baseUrl() + p;
+  }
+  close(){ this.onclose = null; try{ this.ws?.close(); }catch{} }
+}
+
+/* ---------- Demo backend (used until Home Assistant is configured) ---------- */
+class DemoClient {
+  constructor(){
+    const E = (entity_id, state, attributes = {}) => ({entity_id, state, attributes, last_changed:new Date().toISOString()});
+    this.states = [
+      E("light.living_room","on",{friendly_name:"Living Room Lights",brightness:180}),
+      E("light.kitchen","on",{friendly_name:"Kitchen Lights",brightness:255}),
+      E("light.bedroom","off",{friendly_name:"Bedroom Lamp",brightness:0}),
+      E("light.porch","off",{friendly_name:"Porch Light"}),
+      E("switch.coffee_maker","off",{friendly_name:"Coffee Maker"}),
+      E("switch.tv_plug","on",{friendly_name:"TV Plug"}),
+      E("fan.bedroom_fan","off",{friendly_name:"Bedroom Fan"}),
+      E("climate.thermostat","heat",{friendly_name:"Thermostat",current_temperature:20.5,temperature:21,unit:"°C"}),
+      E("lock.front_door","locked",{friendly_name:"Front Door Lock"}),
+      E("cover.garage_door","closed",{friendly_name:"Garage Door"}),
+      E("media_player.living_room_speaker","playing",{friendly_name:"Living Room Speaker",media_title:"Morning Jazz",volume_level:.35}),
+      E("vacuum.robot","docked",{friendly_name:"Robot Vacuum"}),
+      E("sensor.living_room_temperature","21.4",{friendly_name:"Living Room Temperature",unit_of_measurement:"°C",device_class:"temperature"}),
+      E("sensor.outdoor_humidity","64",{friendly_name:"Outdoor Humidity",unit_of_measurement:"%",device_class:"humidity"}),
+      E("sensor.power_usage","412",{friendly_name:"Power Usage",unit_of_measurement:"W",device_class:"power"}),
+      E("binary_sensor.front_door","off",{friendly_name:"Front Door",device_class:"door"}),
+      E("binary_sensor.hall_motion","on",{friendly_name:"Hallway Motion",device_class:"motion"}),
+      E("scene.movie_night","scening",{friendly_name:"Movie Night"}),
+      E("script.good_night","off",{friendly_name:"Good Night"}),
+      E("automation.porch_at_sunset","on",{friendly_name:"Porch Light at Sunset"}),
+      E("camera.front_door","idle",{friendly_name:"Front Door"}),
+      E("camera.backyard","idle",{friendly_name:"Backyard"}),
+      E("camera.garage","idle",{friendly_name:"Garage"}),
+      E("weather.home","partlycloudy",{friendly_name:"Home",temperature:14,humidity:64,wind_speed:12,temperature_unit:"°C",wind_speed_unit:"km/h"}),
+      E("calendar.family","off",{friendly_name:"Family"}),
+      E("calendar.work","off",{friendly_name:"Work"})
+    ];
+    const areaOf = {living_room:"Living Room",kitchen:"Kitchen",bedroom:"Bedroom",porch:"Outside",coffee_maker:"Kitchen",tv_plug:"Living Room",
+      bedroom_fan:"Bedroom",thermostat:"Hallway",front_door:"Entrance",garage_door:"Garage",living_room_speaker:"Living Room",robot:"Hallway",
+      living_room_temperature:"Living Room",outdoor_humidity:"Outside",hall_motion:"Hallway",backyard:"Outside",garage:"Garage"};
+    this.areaMap = {}; for (const s of this.states){ const k = s.entity_id.split(".")[1]; if (areaOf[k]) this.areaMap[s.entity_id] = areaOf[k]; }
+  }
+  async connect(){}
+  async getStates(){ return structuredClone(this.states); }
+  async getConfig(){ return {latitude:51.5, longitude:-0.12, unit_system:{temperature:"°C"}, location_name:"Demo Home"}; }
+  async subscribe(_t, cb){ this.cb = cb; }
+  async registries(){ return null; }
+  _set(id, state, attrs = {}){
+    const e = this.states.find(s => s.entity_id === id); if (!e) return;
+    const old = structuredClone(e); e.state = state; Object.assign(e.attributes, attrs); e.last_changed = new Date().toISOString();
+    setTimeout(() => this.cb?.({event_type:"state_changed", data:{entity_id:id, old_state:old, new_state:structuredClone(e)}}), 150);
+  }
+  async callService(domain, service, ids, data = {}){
+    for (const id of [].concat(ids || [])){
+      const e = this.states.find(s => s.entity_id === id); if (!e) continue;
+      const on = e.state === "on";
+      if (service === "toggle") this._set(id, on ? "off" : "on", domainOf(id) === "light" ? {brightness: on ? 0 : 255} : {});
+      else if (service === "turn_on") this._set(id, domainOf(id) === "scene" ? "scening" : "on", data.brightness != null ? {brightness:data.brightness} : (domainOf(id)==="light" && !on ? {brightness:255} : {}));
+      else if (service === "turn_off") this._set(id, "off", domainOf(id)==="light" ? {brightness:0} : {});
+      else if (service === "lock") this._set(id, "locked");
+      else if (service === "unlock") this._set(id, "unlocked");
+      else if (service === "open_cover") this._set(id, "open");
+      else if (service === "close_cover") this._set(id, "closed");
+      else if (service === "set_temperature") this._set(id, e.state, {temperature:data.temperature});
+      else if (service === "media_play_pause") this._set(id, e.state === "playing" ? "paused" : "playing");
+      else if (service === "volume_set") this._set(id, e.state, {volume_level:data.volume_level});
+      else if (service === "start") this._set(id, "cleaning");
+      else if (service === "return_to_base") this._set(id, "returning");
+    }
+  }
+  async forecast(){
+    const icons = ["sunny","partlycloudy","rainy","cloudy","sunny","pouring","partlycloudy"];
+    return icons.map((c, i) => ({datetime:new Date(Date.now() + i*864e5).toISOString(), condition:c, temperature:15 + (i%3) - (c==="rainy"?3:0), templow:7 + (i%2), precipitation_probability: c.includes("rain")||c==="pouring" ? 70 : 10}));
+  }
+  async converse(text){
+    const speech = runLocalIntent(text) || "Sorry, I didn't catch which device you meant.";
+    return {response:{speech:{plain:{speech}}, response_type:"action_done"}};
+  }
+  async calendarEvents(entity_id){
+    const d = (offset, h, m) => { const x = new Date(); x.setDate(x.getDate() + offset); x.setHours(h, m, 0, 0); return x; };
+    const all = entity_id === "calendar.family" ? [
+      {summary:"School pickup", start:d(0,15,15), end:d(0,15,45)},
+      {summary:"Dinner with grandparents", start:d(2,18,30), end:d(2,21,0)},
+      {summary:"Soccer practice", start:d(4,17,0), end:d(4,18,0)},
+      {summary:"Dentist", start:d(9,10,0), end:d(9,10,30)},
+      {summary:"Weekend trip", allDay:true, start:d(12,0,0), end:d(14,0,0)}
+    ] : [
+      {summary:"Team standup", start:d(1,9,30), end:d(1,9,45)},
+      {summary:"Quarterly review", start:d(3,14,0), end:d(3,15,30)},
+      {summary:"Project deadline", allDay:true, start:d(7,0,0), end:d(8,0,0)}
+    ];
+    return all.map(e => e.allDay ? {summary:e.summary, start:{date:ymd(e.start)}, end:{date:ymd(e.end)}}
+      : {summary:e.summary, start:{dateTime:e.start.toISOString()}, end:{dateTime:e.end.toISOString()}});
+  }
+  cameraUrl(e){
+    const n = nameOf(e), hue = [...n].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+    const time = new Date().toLocaleTimeString();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},35%,22%)"/><stop offset="1" stop-color="hsl(${(hue+60)%360},30%,10%)"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><path d="M0 300 L160 200 L300 260 L460 150 L640 280 L640 360 L0 360Z" fill="rgba(255,255,255,.06)"/><text x="20" y="34" fill="#fff" font-family="monospace" font-size="18" opacity=".8">${esc(n).toUpperCase()}  ${time}</text><text x="320" y="190" fill="#fff" font-family="sans-serif" font-size="22" opacity=".45" text-anchor="middle">Demo camera</text></svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+  close(){}
+}
+
+/* ---------- app state ---------- */
+let ha = null, haConfig = null;
+const states = new Map();
+let areaOfEntity = {};          // entity_id -> area name
+let hiddenEntities = new Set(); // hidden/disabled entities in HA registry
+let favs = new Set(store.get("favs", []));
+let groupMode = store.get("groupMode", "area");
+let activeGroup = "All";
+let currentView = "home";
+
+function setStatus(kind, text){
+  $("#status").innerHTML = `<span class="dot ${kind}"></span><span>${esc(text)}</span>`;
+}
+
+async function start(){
+  ha?.close(); states.clear(); areaOfEntity = {}; hiddenEntities = new Set();
+  const useDemo = cfg.demo || !cfg.token;
+  ha = useDemo ? new DemoClient() : new HAClient(baseUrl(), cfg.token);
+  setStatus("", useDemo ? "Demo" : "Connecting…");
+  try{
+    await ha.connect();
+  }catch(err){
+    setStatus("bad", "Offline");
+    toast(err.message + ". Check the URL and token in Settings.", 6000);
+    return;
+  }
+  setStatus(useDemo ? "demo" : "ok", useDemo ? "Demo data" : "Connected");
+  if (!useDemo) ha.onclose = () => { setStatus("bad", "Reconnecting…"); setTimeout(start, 5000); };
+  haConfig = await ha.getConfig().catch(() => null);
+  for (const s of await ha.getStates()) states.set(s.entity_id, s);
+  await loadRegistries();
+  if (!Object.keys(areaOfEntity).length && groupMode === "area") groupMode = "domain";
+  await ha.subscribe("state_changed", ev => {
+    const {entity_id, new_state} = ev.data;
+    if (new_state) states.set(entity_id, new_state); else states.delete(entity_id);
+    scheduleRender(entity_id);
+  });
+  renderAll();
+}
+
+async function loadRegistries(){
+  if (ha instanceof DemoClient){ areaOfEntity = ha.areaMap; return; }
+  try{
+    const r = await ha.registries();
+    const areaName = Object.fromEntries(r.areas.map(a => [a.area_id, a.name]));
+    const devArea = Object.fromEntries(r.devices.map(d => [d.id, d.area_id]));
+    for (const e of r.entities){
+      const a = e.area_id || devArea[e.device_id];
+      if (a && areaName[a]) areaOfEntity[e.entity_id] = areaName[a];
+      if (e.hidden_by || e.disabled_by || e.entity_category) hiddenEntities.add(e.entity_id);
+    }
+  }catch{ /* registries need an admin token; grouping by room is skipped otherwise */ }
+}
+
+let renderQueued = false, camsDirty = false, weatherDirty = false;
+function scheduleRender(id){
+  if (id.startsWith("camera.")) camsDirty = true;
+  if (id.startsWith("weather.")) weatherDirty = true;
+  if (renderQueued) return; renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false; renderDevices();
+    if (camsDirty){ camsDirty = false; renderCams(); }
+    if (weatherDirty){ weatherDirty = false; renderWeather(); }
+  });
+}
+
+function renderAll(){ fillSettingsLists(); renderDevices(); renderCams(); renderWeather(); loadCalendar(); }
+
+/* ---------- tabs ---------- */
+function showView(v){
+  currentView = v;
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.view === v));
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
+  store.set("view", v);
+  // Sizes are only known once a view is visible.
+  if (v === "devices" || v === "home") renderDevices();
+  if (v === "cams") layoutCams();
+  if (v === "cal") renderCalGrid();
+}
+// On phones, notes move from Home into their own tab so nothing has to scroll.
+const phoneMQ = matchMedia("(max-width:640px)");
+function placeNotes(){
+  const card = document.querySelector(".c-notes");
+  if (phoneMQ.matches) $("#view-notes").appendChild(card);
+  else { document.querySelector(".home-top").appendChild(card); if (currentView === "notes") showView("home"); }
+}
+phoneMQ.addEventListener("change", placeNotes); placeNotes();
+$("#tabs").addEventListener("click", ev => { const t = ev.target.closest(".tab"); if (t) showView(t.dataset.view); });
+document.addEventListener("click", ev => { const g = ev.target.closest("[data-goto]"); if (g) showView(g.dataset.goto); });
+
+/* ---------- devices ---------- */
+const DOMAINS = {
+  light:{icon:"💡", label:"Lights", toggle:true}, switch:{icon:"🔌", label:"Switches", toggle:true},
+  fan:{icon:"🌀", label:"Fans", toggle:true}, input_boolean:{icon:"🔘", label:"Helpers", toggle:true},
+  climate:{icon:"🌡️", label:"Climate"}, lock:{icon:"🔒", label:"Locks"}, cover:{icon:"🪟", label:"Covers"},
+  media_player:{icon:"🎵", label:"Media"}, vacuum:{icon:"🧹", label:"Vacuums"},
+  scene:{icon:"🎬", label:"Scenes"}, script:{icon:"📜", label:"Scripts"}, button:{icon:"⏺️", label:"Buttons"},
+  input_button:{icon:"⏺️", label:"Buttons"}, automation:{icon:"🤖", label:"Automations", toggle:true},
+  siren:{icon:"🚨", label:"Sirens", toggle:true}, humidifier:{icon:"💧", label:"Humidifiers", toggle:true},
+  sensor:{icon:"📈", label:"Sensors"}, binary_sensor:{icon:"📡", label:"Sensors"},
+  person:{icon:"🧑", label:"People"}, device_tracker:{icon:"📍", label:"Trackers"}
+};
+// Entities that are not "devices" or are shown in their own tabs.
+const SKIP = new Set(["camera","weather","calendar","sun","zone","update","persistent_notification","conversation","tts","stt","event","todo","image","input_text","input_number","input_select","input_datetime","number","select","text","time","date","datetime","wake_word","assist_satellite","tag","notify","remote"]);
+const SENSOR_ICONS = {temperature:"🌡️",humidity:"💧",power:"⚡",energy:"⚡",battery:"🔋",illuminance:"☀️",door:"🚪",window:"🪟",motion:"🏃",occupancy:"🏠",moisture:"💦",smoke:"🔥",connectivity:"📶",presence:"🏠",opening:"🚪"};
+
+function isActive(e){ return ["on","open","opening","unlocked","playing","heat","cool","heat_cool","auto","cleaning","home"].includes(e.state); }
+function prettyState(e){
+  const d = domainOf(e.entity_id), a = e.attributes, s = e.state;
+  if (s === "unavailable" || s === "unknown") return s;
+  if (d === "sensor") return `${s}${a.unit_of_measurement ? " " + a.unit_of_measurement : ""}`;
+  if (d === "binary_sensor"){
+    const map = {door:["Closed","Open"],window:["Closed","Open"],opening:["Closed","Open"],motion:["Clear","Motion"],occupancy:["Clear","Detected"],moisture:["Dry","Wet"],connectivity:["Disconnected","Connected"],presence:["Away","Home"],smoke:["Clear","Smoke!"]};
+    const m = map[a.device_class]; return m ? m[s === "on" ? 1 : 0] : s;
+  }
+  if (d === "light" && s === "on" && a.brightness != null) return `On · ${Math.round(a.brightness / 2.55)}%`;
+  if (d === "climate") return `${a.current_temperature ?? "–"}° → ${a.temperature ?? "–"}° · ${s}`;
+  if (d === "media_player" && a.media_title) return `${s} · ${a.media_title}`;
+  if (d === "scene" || d === "script" || d === "button" || d === "input_button") return "Tap to run";
+  return s.replace(/_/g, " ");
+}
+function iconFor(e){
+  const d = domainOf(e.entity_id);
+  if ((d === "sensor" || d === "binary_sensor") && SENSOR_ICONS[e.attributes.device_class]) return SENSOR_ICONS[e.attributes.device_class];
+  if (d === "lock") return e.state === "locked" ? "🔒" : "🔓";
+  if (d === "cover") return e.state === "open" ? "🟩" : "🪟";
+  return DOMAINS[d]?.icon || "◻️";
+}
+const groupOf = e => groupMode === "area" ? (areaOfEntity[e.entity_id] || "Other") : (DOMAINS[domainOf(e.entity_id)]?.label || "Other");
+
+function deviceEntities(){
+  const hideUn = $("#hideUnavail").checked;
+  return [...states.values()].filter(e => {
+    const d = domainOf(e.entity_id);
+    return !SKIP.has(d) && !hiddenEntities.has(e.entity_id) && !(hideUn && e.state === "unavailable");
+  });
+}
+const byFavThenName = (x, y) => (favs.has(y.entity_id) - favs.has(x.entity_id)) || nameOf(x).localeCompare(nameOf(y));
+
+function renderChips(all){
+  const counts = {};
+  for (const e of all){ const g = groupOf(e); counts[g] = (counts[g] || 0) + 1; }
+  const groups = Object.keys(counts).sort((a, b) => (a === "Other") - (b === "Other") || a.localeCompare(b));
+  if (activeGroup !== "All" && activeGroup !== "★" && !counts[activeGroup]) activeGroup = "All";
+  const favCount = all.filter(e => favs.has(e.entity_id)).length;
+  const chip = (k, label, n) => `<button class="chip ${k === activeGroup ? "on" : ""}" data-g="${esc(k)}">${label} <span>${n}</span></button>`;
+  $("#chips").innerHTML = chip("All", "All", all.length) + chip("★", "★ Favorites", favCount) + groups.map(g => chip(g, esc(g), counts[g])).join("");
+  document.querySelectorAll("#groupSeg button").forEach(b => b.classList.toggle("on", b.dataset.g === groupMode));
+}
+
+function tileHtml(e){
+  const id = e.entity_id, d = domainOf(id), a = e.attributes, def = DOMAINS[d] || {};
+  const un = e.state === "unavailable";
+  let controls = "";
+  if (d === "light" && e.state === "on" && a.brightness != null)
+    controls = `<input type="range" min="1" max="100" value="${Math.round(a.brightness/2.55)}" data-act="bright" aria-label="Brightness">`;
+  else if (d === "climate")
+    controls = `<button class="btn sm" data-act="tdown" aria-label="Lower">−</button><button class="btn sm" data-act="tup" aria-label="Raise">+</button>`;
+  else if (d === "lock")
+    controls = `<button class="btn sm" data-act="${e.state === "locked" ? "unlock" : "lock"}">${e.state === "locked" ? "Unlock" : "Lock"}</button>`;
+  else if (d === "cover")
+    controls = `<button class="btn sm" data-act="open_cover" aria-label="Open">▲</button><button class="btn sm" data-act="stop_cover" aria-label="Stop">■</button><button class="btn sm" data-act="close_cover" aria-label="Close">▼</button>`;
+  else if (d === "media_player")
+    controls = `<button class="btn sm" data-act="media_play_pause" style="flex:none">${e.state === "playing" ? "❚❚" : "▶"}</button>` +
+      (a.volume_level != null ? `<input type="range" min="0" max="100" value="${Math.round(a.volume_level*100)}" data-act="vol" aria-label="Volume">` : "");
+  else if (d === "vacuum")
+    controls = `<button class="btn sm" data-act="start">Start</button><button class="btn sm" data-act="return_to_base">Dock</button>`;
+  const clickable = def.toggle || ["scene","script","button","input_button"].includes(d);
+  const room = groupMode === "area" && activeGroup === "All" ? "" : (areaOfEntity[id] ? " · " + areaOfEntity[id] : "");
+  return `<div class="tile ${clickable ? "toggleable" : ""} ${isActive(e) ? "active" : ""} ${un ? "unavail" : ""}" data-id="${esc(id)}" ${clickable ? 'role="button" tabindex="0"' : ""}>
+    <button class="star ${favs.has(id) ? "on" : ""}" data-act="fav" title="Favorite" aria-label="Favorite">★</button>
+    <div class="ic">${iconFor(e)}</div>
+    <div class="nm" title="${esc(nameOf(e))}">${esc(nameOf(e))}</div><div class="st">${esc(prettyState(e) + room)}</div>
+    ${controls ? `<div class="row">${controls}</div>` : ""}
+  </div>`;
+}
+
+/* Paged tile grid: works out how many tiles fit in the box, and pages instead of scrolling. */
+const pagers = {};
+const TILE_MIN_W = 150, TILE_MIN_H = 122, TILE_GAP = 10;
+function renderPager(el, list, emptyMsg){
+  const p = pagers[el.id] ||= {page:0};
+  if (!el.firstChild){
+    el.innerHTML = `<div class="pager-grid"></div><div class="pager-nav" hidden><button class="btn sm" data-pg="-1" aria-label="Previous page">‹</button><div class="pdots"></div><button class="btn sm" data-pg="1" aria-label="Next page">›</button></div>`;
+    el.addEventListener("click", ev => {
+      const b = ev.target.closest("[data-pg]"), dot = ev.target.closest(".pdots i");
+      if (b){ p.page += +b.dataset.pg; p.redraw(); } else if (dot){ p.page = +dot.dataset.i; p.redraw(); }
+    });
+    // Swipe or scroll-wheel to change pages.
+    let sx = null;
+    el.addEventListener("pointerdown", ev => { if (!ev.target.closest("input,button")) sx = ev.clientX; });
+    el.addEventListener("pointerup", ev => { if (sx != null && Math.abs(ev.clientX - sx) > 60){ p.page += ev.clientX < sx ? 1 : -1; p.swiped = true; setTimeout(() => p.swiped = false, 50); p.redraw(); } sx = null; });
+    el.addEventListener("wheel", ev => { if (Math.abs(ev.deltaY) < 30 || p.pages < 2) return; ev.preventDefault(); const now = Date.now(); if (now - (p.wt || 0) < 400) return; p.wt = now; p.page += ev.deltaY > 0 ? 1 : -1; p.redraw(); }, {passive:false});
+  }
+  p.list = list; p.emptyMsg = emptyMsg;
+  p.redraw = () => {
+    const grid = el.querySelector(".pager-grid"), nav = el.querySelector(".pager-nav");
+    if (!p.list.length){ grid.style.cssText = ""; grid.innerHTML = `<div class="empty">${esc(p.emptyMsg)}</div>`; nav.hidden = true; return; }
+    // Measure the space available with the nav visible, so the result is stable.
+    nav.hidden = false;
+    const w = grid.clientWidth, h = grid.clientHeight;
+    if (!w || !h) return; // view not visible yet
+    const cols = Math.max(1, Math.floor((w + TILE_GAP) / (TILE_MIN_W + TILE_GAP)));
+    const rows = Math.max(1, Math.floor((h + TILE_GAP) / (TILE_MIN_H + TILE_GAP)));
+    let per = cols * rows;
+    const pages = Math.max(1, Math.ceil(p.list.length / per));
+    p.pages = pages;
+    p.page = Math.min(Math.max(0, p.page), pages - 1);
+    nav.hidden = pages < 2;
+    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0,1fr))`;
+    // Several pages: rows share the height. One page: rows keep their natural tile height.
+    grid.style.gridTemplateRows = pages > 1 ? `repeat(${rows}, minmax(0,1fr))` : `repeat(${Math.ceil(p.list.length / cols)}, ${TILE_MIN_H}px)`;
+    grid.innerHTML = p.list.slice(p.page * per, p.page * per + per).map(tileHtml).join("");
+    el.querySelector(".pdots").innerHTML = Array.from({length:pages}, (_, i) => `<i data-i="${i}" class="${i === p.page ? "on" : ""}" title="Page ${i + 1}"></i>`).join("");
+    el.querySelector('[data-pg="-1"]').disabled = p.page === 0;
+    el.querySelector('[data-pg="1"]').disabled = p.page === pages - 1;
+  };
+  p.redraw();
+}
+
+function renderDevices(){
+  // Don't redraw while someone drags a slider.
+  if (document.activeElement?.matches?.(".pager input[type=range]")) return;
+  const all = deviceEntities();
+  renderChips(all);
+  $("#devBadge").textContent = all.length || "";
+  // Devices tab
+  const q = $("#devSearch").value.trim().toLowerCase();
+  const list = all.filter(e =>
+    (activeGroup === "All" || (activeGroup === "★" ? favs.has(e.entity_id) : groupOf(e) === activeGroup)) &&
+    (!q || nameOf(e).toLowerCase().includes(q) || e.entity_id.includes(q) || (areaOfEntity[e.entity_id] || "").toLowerCase().includes(q))
+  ).sort((x, y) => activeGroup === "All" ? (groupOf(x).localeCompare(groupOf(y)) || byFavThenName(x, y)) : byFavThenName(x, y));
+  $("#devCount").textContent = `${list.length} shown`;
+  if (currentView === "devices") renderPager($("#devPager"), list, activeGroup === "★" ? "No favorites yet. Tap ☆ on a device to add it." : "No devices match.");
+  // Home tab: favorites, or the controllable devices if none are starred.
+  if (currentView === "home"){
+    let home = all.filter(e => favs.has(e.entity_id)).sort(byFavThenName);
+    if (home.length){ $("#homeDevTitle").textContent = "Favorites"; $("#homeDevHint").textContent = ""; }
+    else {
+      home = all.filter(e => DOMAINS[domainOf(e.entity_id)] && !["sensor","binary_sensor","automation","person","device_tracker"].includes(domainOf(e.entity_id))).sort(byFavThenName);
+      $("#homeDevTitle").textContent = "Quick controls"; $("#homeDevHint").textContent = "Tap ☆ on a device to pin it here";
+    }
+    renderPager($("#homePager"), home, "No devices yet.");
+  }
+}
+
+async function act(id, action, value){
+  const d = domainOf(id), e = states.get(id);
+  try{
+    switch (action){
+      case "toggle":
+        if (["scene","script"].includes(d)) return await ha.callService(d, "turn_on", id);
+        if (["button","input_button"].includes(d)) return await ha.callService(d, "press", id);
+        return await ha.callService(d === "automation" ? "automation" : "homeassistant", "toggle", id);
+      case "bright": return await ha.callService("light", "turn_on", id, {brightness: Math.round(value * 2.55)});
+      case "vol": return await ha.callService("media_player", "volume_set", id, {volume_level: value / 100});
+      case "tup": case "tdown": {
+        const t = (e.attributes.temperature ?? 20) + (action === "tup" ? 0.5 : -0.5);
+        return await ha.callService("climate", "set_temperature", id, {temperature: t});
+      }
+      default: return await ha.callService(d, action, id);
+    }
+  }catch(err){ toast(`${nameOf(e)}: ${err.message}`); }
+}
+
+// One set of handlers for every tile grid (Home and Devices).
+function onTileClick(ev){
+  const tile = ev.target.closest(".tile"); if (!tile) return;
+  const p = Object.values(pagers).find(x => x.swiped); if (p){ p.swiped = false; return; }
+  const id = tile.dataset.id, btn = ev.target.closest("[data-act]");
+  if (btn?.dataset.act === "fav"){
+    favs.has(id) ? favs.delete(id) : favs.add(id); store.set("favs", [...favs]); renderDevices(); return;
+  }
+  if (btn?.dataset.act === "unlock" && !btn.dataset.armed){
+    // Unlocking takes a second tap within 3 seconds.
+    btn.dataset.armed = "1"; btn.textContent = "Sure?";
+    setTimeout(() => { if (btn.isConnected){ delete btn.dataset.armed; btn.textContent = "Unlock"; } }, 3000);
+    return;
+  }
+  if (btn && btn.tagName === "BUTTON") return act(id, btn.dataset.act);
+  if (ev.target.tagName === "INPUT") return;
+  if (tile.classList.contains("toggleable")) act(id, "toggle");
+}
+for (const id of ["#devPager", "#homePager"]){
+  const el = $(id);
+  el.addEventListener("click", onTileClick);
+  el.addEventListener("keydown", ev => {
+    if ((ev.key === "Enter" || ev.key === " ") && ev.target.classList.contains("toggleable")){ ev.preventDefault(); act(ev.target.dataset.id, "toggle"); }
+  });
+  el.addEventListener("change", ev => {
+    const r = ev.target; if (r.type !== "range") return;
+    act(r.closest(".tile").dataset.id, r.dataset.act, +r.value); r.blur();
+  });
+}
+$("#chips").addEventListener("click", ev => {
+  const c = ev.target.closest(".chip"); if (!c) return;
+  activeGroup = c.dataset.g; if (pagers.devPager) pagers.devPager.page = 0; renderDevices();
+});
+$("#groupSeg").addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  groupMode = b.dataset.g; store.set("groupMode", groupMode); activeGroup = "All";
+  if (groupMode === "area" && !Object.keys(areaOfEntity).length) toast("Rooms need an admin user's token. Showing everything under Other.");
+  renderDevices();
+});
+$("#devSearch").addEventListener("input", () => { if (pagers.devPager) pagers.devPager.page = 0; renderDevices(); });
+$("#hideUnavail").addEventListener("change", renderDevices);
+
+let resizeT;
+window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { renderDevices(); layoutCams(); }, 120); });
+
+/* ---------- cameras ---------- */
+const camStreams = store.get("camStreams", true);
+let camTimer;
+function renderCams(){
+  const cams = [...states.values()].filter(e => domainOf(e.entity_id) === "camera" && !hiddenEntities.has(e.entity_id));
+  $("#camBadge").textContent = cams.length || "";
+  if (!cams.length){ $("#cams").innerHTML = `<div class="empty">No cameras found in Home Assistant.</div>`; return; }
+  const live = camStreams && !(ha instanceof DemoClient);
+  $("#cams").innerHTML = cams.map(e => `<div class="cam" data-id="${esc(e.entity_id)}">
+    <img alt="${esc(nameOf(e))}" src="${esc(ha.cameraUrl(e, live))}">
+    <span class="lbl">${esc(nameOf(e))}</span>${live ? '<span class="live">LIVE</span>' : ""}</div>`).join("");
+  layoutCams();
+  // Snapshots refresh every 10s when not streaming.
+  clearInterval(camTimer);
+  if (!live) camTimer = setInterval(() => {
+    if (currentView !== "cams") return;
+    document.querySelectorAll(".cam").forEach(c => { const e = states.get(c.dataset.id); if (e) c.querySelector("img").src = ha.cameraUrl(e, false); });
+  }, 10000);
+}
+// Pick the column count that makes 16:9 tiles as large as possible inside the view.
+function layoutCams(){
+  const el = $("#cams"), n = el.querySelectorAll(".cam").length; if (!n) return;
+  const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
+  let best = {cols:1, size:0};
+  for (let cols = 1; cols <= n; cols++){
+    const rows = Math.ceil(n / cols);
+    const w = Math.min((W - (cols - 1) * 10) / cols, ((H - (rows - 1) * 10) / rows) * 16 / 9);
+    if (w > best.size) best = {cols, size:w};
+  }
+  const rows = Math.ceil(n / best.cols);
+  el.style.gridTemplateColumns = `repeat(${best.cols}, minmax(0,1fr))`;
+  el.style.gridTemplateRows = `repeat(${rows}, minmax(0,1fr))`;
+}
+$("#cams").addEventListener("click", ev => {
+  const c = ev.target.closest(".cam"); if (!c) return; const e = states.get(c.dataset.id);
+  $("#camModalTitle").textContent = nameOf(e);
+  $("#camModalImg").src = ha.cameraUrl(e, !(ha instanceof DemoClient));
+  $("#camModal").classList.add("open");
+});
+function closeCam(){ $("#camModal").classList.remove("open"); $("#camModalImg").src = ""; }
+$("#camModalClose").onclick = closeCam;
+$("#camModal").addEventListener("click", ev => { if (ev.target.id === "camModal") closeCam(); });
+
+/* ---------- weather ---------- */
+const WX = {
+  "clear-night":"🌙", cloudy:"☁️", exceptional:"⚠️", fog:"🌫️", hail:"🌨️", lightning:"🌩️", "lightning-rainy":"⛈️",
+  partlycloudy:"⛅", pouring:"🌧️", rainy:"🌦️", snowy:"❄️", "snowy-rainy":"🌨️", sunny:"☀️", windy:"💨", "windy-variant":"💨"
+};
+// Open-Meteo WMO codes mapped onto Home Assistant's condition names.
+function wmo(code){
+  if (code === 0) return "sunny"; if (code <= 2) return "partlycloudy"; if (code === 3) return "cloudy";
+  if (code <= 48) return "fog"; if (code <= 57) return "rainy"; if (code <= 65) return code >= 63 ? "pouring" : "rainy";
+  if (code <= 67) return "snowy-rainy"; if (code <= 77) return "snowy"; if (code <= 82) return "pouring";
+  if (code <= 86) return "snowy"; return "lightning-rainy";
+}
+const cap = s => (s || "").replace(/-/g, " ").replace(/^./, c => c.toUpperCase()).replace("Partlycloudy", "Partly cloudy");
+
+async function renderWeather(){
+  const el = $("#weather");
+  const weathers = [...states.values()].filter(e => domainOf(e.entity_id) === "weather");
+  let pick = cfg.weather;
+  if (pick === "auto") pick = weathers[0]?.entity_id || "openmeteo";
+  try{
+    let now, days, src;
+    if (pick !== "openmeteo" && states.get(pick)){
+      const e = states.get(pick), a = e.attributes;
+      now = {cond:e.state, temp:a.temperature, unit:a.temperature_unit || "°", hum:a.humidity, wind:a.wind_speed, windU:a.wind_speed_unit || ""};
+      days = (await ha.forecast(pick)).slice(0, 5).map(f => ({date:new Date(f.datetime), cond:f.condition, hi:f.temperature, lo:f.templow, pop:f.precipitation_probability}));
+      src = nameOf(e);
+    } else {
+      const lat = haConfig?.latitude, lon = haConfig?.longitude;
+      if (lat == null) throw new Error("Set a home location in Home Assistant, or pick a weather entity in Settings.");
+      const fahrenheit = /F/.test(haConfig?.unit_system?.temperature || "");
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5${fahrenheit ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : ""}`;
+      const r = await (await fetch(u)).json();
+      const c = r.current;
+      now = {cond: c.is_day ? wmo(c.weather_code) : (c.weather_code === 0 ? "clear-night" : wmo(c.weather_code)), temp:Math.round(c.temperature_2m), unit:fahrenheit ? "°F" : "°C", hum:c.relative_humidity_2m, wind:Math.round(c.wind_speed_10m), windU:fahrenheit ? "mph" : "km/h"};
+      days = r.daily.time.map((t, i) => ({date:new Date(t + "T12:00"), cond:wmo(r.daily.weather_code[i]), hi:Math.round(r.daily.temperature_2m_max[i]), lo:Math.round(r.daily.temperature_2m_min[i]), pop:r.daily.precipitation_probability_max[i]}));
+      src = "Open-Meteo";
+    }
+    $("#weatherSrc").textContent = src;
+    el.innerHTML = `<div class="w-now"><div class="w-icon">${WX[now.cond] || "🌡️"}</div>
+      <div><div class="w-temp">${esc(Math.round(now.temp))}${esc(now.unit)}</div><div>${esc(cap(now.cond))}</div>
+      <div class="w-meta">${now.hum != null ? `Humidity ${esc(now.hum)}%` : ""}${now.wind != null ? ` · Wind ${esc(now.wind)} ${esc(now.windU)}` : ""}</div></div></div>
+      <div class="w-days">${days.map(d => `<div class="w-day"><span>${d.date.toLocaleDateString(undefined, {weekday:"short"})}</span><b>${WX[d.cond] || "·"}</b>${esc(Math.round(d.hi))}° <span>${d.lo != null ? esc(Math.round(d.lo)) + "°" : ""}</span>${d.pop != null ? `<div style="font-size:11px;color:var(--accent-2)">${esc(d.pop)}%</div>` : ""}</div>`).join("")}</div>`;
+  }catch(err){ el.innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+}
+setInterval(renderWeather, 15 * 60 * 1000);
+
+/* ---------- calendar ---------- */
+let calMonth = new Date(); calMonth.setDate(1);
+let selDay = ymd(new Date());
+let calEvents = [];   // {summary, start:Date, end:Date, allDay, color, cal}
+const CAL_COLORS = ["#f5a524", "#4f8cff", "#3ecf8e", "#c879ff", "#ff6b8a", "#2ec5d3"];
+
+async function loadCalendar(){
+  renderCalGrid();
+  const all = [...states.values()].filter(e => domainOf(e.entity_id) === "calendar").map(e => e.entity_id);
+  const cals = cfg.calendars?.length ? cfg.calendars.filter(c => all.includes(c)) : all;
+  if (!cals.length){ calEvents = []; renderCalGrid(); $("#todayEvents").innerHTML = `<div class="empty">No calendars found in Home Assistant.</div>`; return; }
+  const now = new Date();
+  const start = new Date(Math.min(new Date(calMonth.getFullYear(), calMonth.getMonth(), 1 - 7), new Date(now.getFullYear(), now.getMonth(), now.getDate())));
+  const end = new Date(Math.max(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 14), new Date(now.getFullYear(), now.getMonth(), now.getDate() + 21)));
+  const results = await Promise.allSettled(cals.map(c => ha.calendarEvents(c, start, end)));
+  calEvents = [];
+  results.forEach((r, i) => {
+    if (r.status !== "fulfilled") return;
+    for (const ev of r.value){
+      const allDay = !!ev.start.date;
+      const s = allDay ? new Date(ev.start.date + "T00:00") : new Date(ev.start.dateTime);
+      const en = allDay ? new Date(ev.end.date + "T00:00") : new Date(ev.end.dateTime);
+      calEvents.push({summary:ev.summary, start:s, end:en, allDay, color:CAL_COLORS[i % CAL_COLORS.length], cal:cals[i]});
+    }
+  });
+  if (results.every(r => r.status === "rejected")) toast("Couldn't load calendars. If this page isn't served by Home Assistant, add its address to cors_allowed_origins.", 7000);
+  calEvents.sort((a, b) => a.start - b.start);
+  renderCalGrid(); renderToday();
+}
+function eventsOn(dayStr){
+  const d0 = new Date(dayStr + "T00:00"), d1 = new Date(d0); d1.setDate(d1.getDate() + 1);
+  return calEvents.filter(e => e.start < d1 && (e.allDay ? e.end > d0 : e.end >= d0));
+}
+function renderCalGrid(){
+  $("#calTitle").textContent = calMonth.toLocaleDateString(undefined, {month:"long", year:"numeric"});
+  const first = new Date(calMonth); const offset = (first.getDay() + 6) % 7; // Monday first
+  const startD = new Date(first); startD.setDate(1 - offset);
+  const today = ymd(new Date());
+  // Show as many event titles per day as the cell height allows.
+  const gridH = $("#calGrid").clientHeight;
+  const perCell = gridH ? Math.max(0, Math.floor(((gridH - 20) / 6 - 24) / 16)) : 2;
+  let html = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => `<div class="dow">${d}</div>`).join("");
+  for (let i = 0; i < 42; i++){
+    const d = new Date(startD); d.setDate(startD.getDate() + i); const k = ymd(d);
+    const evs = eventsOn(k);
+    const shown = evs.slice(0, evs.length > perCell ? Math.max(0, perCell - 1) : perCell);
+    html += `<div class="d ${d.getMonth() !== calMonth.getMonth() ? "other" : ""} ${k === today ? "today" : ""} ${k === selDay ? "sel" : ""}" data-d="${k}"><span>${d.getDate()}</span>
+      ${shown.map(e => `<span class="e" style="background:${e.color}">${esc(e.summary)}</span>`).join("")}${evs.length > shown.length ? `<span class="e" style="color:var(--muted)">+${evs.length - shown.length} more</span>` : ""}</div>`;
+  }
+  $("#calGrid").innerHTML = html;
+  const selDate = new Date(selDay + "T00:00");
+  $("#dayTitle").textContent = selDay === today ? "Today" : selDate.toLocaleDateString(undefined, {weekday:"long", month:"short", day:"numeric"});
+  const list = eventsOn(selDay);
+  $("#dayEvents").innerHTML = list.length ? list.map(evHtml(false)).join("") : `<div class="empty">Nothing scheduled.</div>`;
+}
+function renderToday(){
+  const today = ymd(new Date());
+  const list = eventsOn(today);
+  const upcoming = calEvents.filter(e => e.start > new Date() && ymd(e.start) !== today).slice(0, 5);
+  $("#todayEvents").innerHTML = (list.length ? list.map(evHtml(false)).join("") : `<div class="empty" style="padding:2px 0">Nothing scheduled today.</div>`) +
+    (upcoming.length ? `<div class="sub">Coming up</div>` + upcoming.map(evHtml(true)).join("") : "");
+}
+const evHtml = showDate => e => {
+  const time = e.allDay ? "All day" : e.start.toLocaleTimeString(undefined, {hour:"numeric", minute:"2-digit"}) + " – " + e.end.toLocaleTimeString(undefined, {hour:"numeric", minute:"2-digit"});
+  const date = showDate ? e.start.toLocaleDateString(undefined, {weekday:"short", month:"short", day:"numeric"}) + " · " : "";
+  return `<div class="ev"><span class="bar" style="background:${e.color}"></span><div><div>${esc(e.summary)}</div><div class="t">${esc(date + time)} · ${esc(nameOf(states.get(e.cal) || {entity_id:e.cal}))}</div></div></div>`;
+};
+$("#calGrid").addEventListener("click", ev => { const d = ev.target.closest(".d"); if (!d) return; selDay = d.dataset.d; renderCalGrid(); });
+$("#calPrev").onclick = () => { calMonth.setMonth(calMonth.getMonth() - 1); loadCalendar(); };
+$("#calNext").onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); loadCalendar(); };
+$("#calToday").onclick = () => { calMonth = new Date(); calMonth.setDate(1); selDay = ymd(new Date()); loadCalendar(); };
+setInterval(() => loadCalendar(), 10 * 60 * 1000);
+
+/* ---------- notes (stored in this browser) ---------- */
+let notes = store.get("notes", [
+  {id:1, text:"Welcome! Notes are saved in this browser.", done:false},
+  {id:2, text:"Tap the microphone and say \"turn on the living room lights\".", done:false}
+]);
+const NOTE_COLORS = ["#f5a524", "#4f8cff", "#3ecf8e", "#c879ff", "#ff6b8a"];
+function saveNotes(){ store.set("notes", notes); }
+function renderNotes(){
+  $("#notes").innerHTML = notes.length ? notes.map((n, i) => `<div class="note ${n.done ? "done" : ""}" data-id="${n.id}" style="border-left-color:${NOTE_COLORS[i % NOTE_COLORS.length]}">
+    <input type="checkbox" ${n.done ? "checked" : ""} aria-label="Done">
+    <div class="txt" contenteditable="true" spellcheck="false">${esc(n.text)}</div>
+    <button data-del title="Delete" aria-label="Delete"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>`).join("")
+    : `<div class="empty">No notes yet.</div>`;
+}
+function addNote(text){ text = text.trim(); if (!text) return; notes.unshift({id:Date.now(), text, done:false}); saveNotes(); renderNotes(); }
+$("#noteForm").addEventListener("submit", ev => { ev.preventDefault(); addNote($("#noteInput").value); $("#noteInput").value = ""; });
+$("#notes").addEventListener("click", ev => {
+  const n = ev.target.closest(".note"); if (!n) return; const id = +n.dataset.id;
+  if (ev.target.closest("[data-del]")){ notes = notes.filter(x => x.id !== id); saveNotes(); renderNotes(); }
+});
+$("#notes").addEventListener("change", ev => {
+  const n = ev.target.closest(".note"); const note = notes.find(x => x.id === +n.dataset.id);
+  note.done = ev.target.checked; saveNotes(); renderNotes();
+});
+$("#notes").addEventListener("focusout", ev => {
+  if (!ev.target.classList.contains("txt")) return;
+  const note = notes.find(x => x.id === +ev.target.closest(".note").dataset.id);
+  const t = ev.target.innerText.trim(); if (!t){ notes = notes.filter(x => x !== note); renderNotes(); } else note.text = t; saveNotes();
+});
+$("#clearDone").onclick = () => { notes = notes.filter(n => !n.done); saveNotes(); renderNotes(); };
+renderNotes();
+
+/* ---------- voice control ---------- */
+// Commands go to Home Assistant Assist first (understands rooms, areas, timers, questions).
+// A small local parser handles "note …", "show …" and acts as a fallback.
+let convId = null;
+function findEntity(phrase){
+  phrase = phrase.toLowerCase().replace(/\b(the|a|my|please)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (!phrase) return [];
+  const words = phrase.split(" ");
+  let best = [], bestScore = 0;
+  for (const e of states.values()){
+    const d = domainOf(e.entity_id); if (SKIP.has(d) || d === "sensor" || d === "binary_sensor") continue;
+    const n = nameOf(e).toLowerCase(), area = (areaOfEntity[e.entity_id] || "").toLowerCase();
+    if (n === phrase) return [e];
+    const hay = n + " " + area + " " + (DOMAINS[d]?.label || "").toLowerCase();
+    const score = words.filter(w => hay.includes(w.replace(/s$/, ""))).length / words.length;
+    if (score > bestScore){ bestScore = score; best = [e]; } else if (score === bestScore && score > 0) best.push(e);
+  }
+  return bestScore >= .6 ? best : [];
+}
+const VIEW_WORDS = {home:"home", camera:"cams", cameras:"cams", calendar:"cal", devices:"devices", device:"devices", notes:"notes", weather:"home"};
+function runLocalIntent(text){
+  const t = text.toLowerCase().trim().replace(/[.!?]$/, "");
+  let m;
+  if ((m = t.match(/^(?:add (?:a )?note|note|remember(?: to)?)\s*:?\s+(.+)/))){ addNote(text.slice(text.length - m[1].length)); return `Added a note: ${m[1]}`; }
+  if ((m = t.match(/^(?:show|open|go to)(?: the| my)? (home|cameras?|calendar|devices?|notes|weather)\b/))){ showView(m[1] === "notes" && !phoneMQ.matches ? "home" : VIEW_WORDS[m[1]]); return `Showing ${m[1]}.`; }
+  if ((m = t.match(/^(?:turn|switch) (on|off) (.+)$/) || t.match(/^(?:turn|switch) (.+) (on|off)$/))){
+    const [state, what] = m[1] === "on" || m[1] === "off" ? [m[1], m[2]] : [m[2], m[1]];
+    const ents = findEntity(what); if (!ents.length) return null;
+    ents.forEach(e => ha.callService(domainOf(e.entity_id) === "automation" ? "automation" : "homeassistant", "turn_" + state, e.entity_id));
+    return `Turned ${state} ${ents.map(nameOf).join(", ")}.`;
+  }
+  if ((m = t.match(/^toggle (.+)$/))){ const ents = findEntity(m[1]); if (!ents.length) return null; ents.forEach(e => act(e.entity_id, "toggle")); return `Toggled ${ents.map(nameOf).join(", ")}.`; }
+  if ((m = t.match(/^(lock|unlock) (.+)$/))){ const ents = findEntity(m[2]).filter(e => domainOf(e.entity_id) === "lock"); if (!ents.length) return null; ents.forEach(e => ha.callService("lock", m[1], e.entity_id)); return `${m[1] === "lock" ? "Locked" : "Unlocked"} ${ents.map(nameOf).join(", ")}.`; }
+  if ((m = t.match(/^(open|close) (.+)$/))){ const ents = findEntity(m[2]).filter(e => domainOf(e.entity_id) === "cover"); if (!ents.length) return null; ents.forEach(e => ha.callService("cover", m[1] + "_cover", e.entity_id)); return `${m[1] === "open" ? "Opening" : "Closing"} ${ents.map(nameOf).join(", ")}.`; }
+  if ((m = t.match(/^(?:activate|run|start) (.+)$/))){ const ents = findEntity(m[1]).filter(e => ["scene","script"].includes(domainOf(e.entity_id))); if (!ents.length) return null; ents.forEach(e => act(e.entity_id, "toggle")); return `Running ${ents.map(nameOf).join(", ")}.`; }
+  if ((m = t.match(/^set (?:the )?(?:thermostat|temperature|heating)(?: to)? (\d+(?:\.\d+)?)/))){
+    const c = [...states.values()].find(e => domainOf(e.entity_id) === "climate"); if (!c) return null;
+    ha.callService("climate", "set_temperature", c.entity_id, {temperature:+m[1]}); return `Setting ${nameOf(c)} to ${m[1]} degrees.`;
+  }
+  return null;
+}
+function speak(text){
+  if (!("speechSynthesis" in window) || !text) return;
+  const u = new SpeechSynthesisUtterance(text); u.lang = cfg.lang; speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+async function handleCommand(text, spoken){
+  text = text.trim(); if (!text) return;
+  $("#voiceInput").value = text;
+  let reply = null;
+  // Notes and "show …" are dashboard features, so handle them here first.
+  if (/^(add (a )?note|note|remember|show|go to|open (the |my )?(home|cameras?|calendar|devices?|notes|weather))/i.test(text)) reply = runLocalIntent(text);
+  if (!reply && ha){
+    try{
+      const r = await ha.converse(text, cfg.lang.split("-")[0], convId);
+      convId = r.conversation_id || convId;
+      const speech = r.response?.speech?.plain?.speech;
+      if (r.response?.response_type === "error") reply = runLocalIntent(text) || speech;
+      else reply = speech || "Done.";
+    }catch{ reply = runLocalIntent(text); }
+  }
+  reply = reply || "Sorry, I couldn't do that.";
+  toast(reply, 4500); if (spoken) speak(reply);
+  setTimeout(() => { if ($("#voiceInput").value === text) $("#voiceInput").value = ""; }, 2500);
+}
+$("#voiceForm").addEventListener("submit", ev => { ev.preventDefault(); handleCommand($("#voiceInput").value, false); });
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+$("#micBtn").addEventListener("click", () => {
+  if (!SR){ toast("Voice input isn't supported in this browser. Try Chrome, Edge or Safari, or type the command."); $("#voiceInput").focus(); return; }
+  if (!window.isSecureContext){ toast("The browser only allows the microphone on https:// or localhost. Type the command instead, or open the dashboard over https."); return; }
+  if (listening){ rec?.stop(); return; }
+  rec = new SR(); rec.lang = cfg.lang; rec.interimResults = true; rec.maxAlternatives = 1;
+  rec.onstart = () => { listening = true; $("#micBtn").classList.add("listening"); $("#voiceInput").placeholder = "Listening…"; };
+  rec.onresult = ev => {
+    const r = ev.results[ev.results.length - 1]; $("#voiceInput").value = r[0].transcript;
+    if (r.isFinal) handleCommand(r[0].transcript, true);
+  };
+  rec.onerror = ev => toast(ev.error === "not-allowed" ? "Microphone permission was denied." : "Voice error: " + ev.error);
+  rec.onend = () => { listening = false; $("#micBtn").classList.remove("listening"); $("#voiceInput").placeholder = 'Try "turn off the kitchen lights"'; };
+  rec.start();
+});
+
+/* ---------- settings ---------- */
+function fillSettingsLists(){
+  const w = [...states.values()].filter(e => domainOf(e.entity_id) === "weather");
+  $("#weatherEntity").innerHTML = `<option value="auto">Automatic</option>` + w.map(e => `<option value="${esc(e.entity_id)}">${esc(nameOf(e))}</option>`).join("") + `<option value="openmeteo">Open-Meteo (free)</option>`;
+  $("#weatherEntity").value = cfg.weather;
+  const c = [...states.values()].filter(e => domainOf(e.entity_id) === "calendar");
+  $("#calEntities").innerHTML = c.map(e => `<option value="${esc(e.entity_id)}" ${cfg.calendars.includes(e.entity_id) ? "selected" : ""}>${esc(nameOf(e))}</option>`).join("");
+}
+function openSettings(){
+  $("#haUrl").value = cfg.url; $("#haToken").value = cfg.token; $("#voiceLang").value = cfg.lang;
+  fillSettingsLists(); $("#settings").classList.add("open");
+}
+$("#settingsBtn").onclick = openSettings;
+$("#closeSettings").onclick = () => $("#settings").classList.remove("open");
+$("#saveSettings").onclick = () => {
+  cfg.url = $("#haUrl").value.trim(); cfg.token = $("#haToken").value.trim(); cfg.lang = $("#voiceLang").value.trim() || "en-US";
+  cfg.weather = $("#weatherEntity").value || "auto";
+  cfg.calendars = [...$("#calEntities").selectedOptions].map(o => o.value);
+  cfg.demo = !cfg.token; store.set("cfg", cfg);
+  $("#settings").classList.remove("open"); start();
+};
+$("#demoBtn").onclick = () => { cfg.demo = true; store.set("cfg", cfg); $("#settings").classList.remove("open"); start(); };
+
+/* ---------- theme & clock ---------- */
+const theme = store.get("theme", null); if (theme) document.documentElement.dataset.theme = theme;
+$("#themeBtn").onclick = () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.dataset.theme = dark ? "light" : "dark"; store.set("theme", document.documentElement.dataset.theme);
+};
+function tick(){
+  const n = new Date();
+  $("#clock").textContent = n.toLocaleTimeString(undefined, {hour:"numeric", minute:"2-digit"});
+  $("#date").textContent = n.toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"});
+}
+tick(); setInterval(tick, 1000);
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Escape"){ $("#settings").classList.remove("open"); closeCam(); }
+  if (ev.target.closest("input,textarea,[contenteditable]")) return;
+  // Arrow keys page through devices.
+  const p = currentView === "devices" ? pagers.devPager : currentView === "home" ? pagers.homePager : null;
+  if (p && (ev.key === "ArrowRight" || ev.key === "ArrowLeft")){ p.page += ev.key === "ArrowRight" ? 1 : -1; p.redraw(); }
+});
+
+// Optional: settings passed in the URL, e.g. index.html?url=http://ha.local:8123&token=…  (saved, then removed from the address bar)
+(() => {
+  const p = new URLSearchParams(location.search);
+  if (p.get("token")){ cfg.token = p.get("token"); cfg.url = p.get("url") || cfg.url; cfg.demo = false; store.set("cfg", cfg); }
+  if (p.get("view")) store.set("view", p.get("view"));
+  if (p.has("token") || p.has("view")) history.replaceState(null, "", location.pathname);
+})();
+
+showView(["home","devices","cams","cal"].includes(store.get("view")) || (store.get("view") === "notes" && phoneMQ.matches) ? store.get("view") : "home");
+start();
+if (!cfg.token && !cfg.demo) setTimeout(() => toast("Showing demo data. Open Settings to connect your Home Assistant.", 5000), 800);
+</script>
+</body>
+</html>
