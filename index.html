@@ -547,7 +547,7 @@ main{flex:1;min-height:0;position:relative}
     <div class="field">
       <label for="haUrl">Home Assistant URL</label>
       <input id="haUrl" placeholder="http://homeassistant.local:8123">
-      <small>Leave empty when this page is served by Home Assistant itself (from /config/www).</small>
+      <small>Leave this and the token empty when the page is served by Home Assistant itself (from /config/www). It then signs in with your Home Assistant login.</small>
     </div>
     <div class="field">
       <label for="haToken">Long-lived access token</label>
@@ -717,7 +717,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.03-10";
+const APP_VERSION = "2026.12.04-1";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -974,6 +974,51 @@ function hostAuth(){
   try{ if (window.parent === window) return null; return window.parent.document.querySelector("home-assistant")?.hass?.auth || null; }catch{ return null; }
 }
 let hostAuthObj = null;
+// Not inside Home Assistant but served by it (/local/...)? Sign in with Home Assistant's own login,
+// so a new device never needs a URL or token: reuse the browser's saved Home Assistant login if there is one,
+// otherwise send the person to Home Assistant's sign-in page and come back here.
+const servedByHA = () => /^\/(local|hacsfiles)\//.test(location.pathname) && (!cfg.url || haOrigin(cfg.url) === location.origin);
+const OAUTH_CLIENT = location.origin + "/";
+function tokenAuth(t, key){
+  // t: {access_token, refresh_token, expires (ms)} ; same shape as Home Assistant's own Auth object
+  return {
+    get accessToken(){ return t.access_token; },
+    get expired(){ return Date.now() > (t.expires || 0) - 60000; },
+    async refreshAccessToken(){
+      const r = await fetch(location.origin + "/auth/token", {method:"POST", body:new URLSearchParams({grant_type:"refresh_token", refresh_token:t.refresh_token, client_id:t.clientId || OAUTH_CLIENT})});
+      if (!r.ok){ if (r.status === 400 || r.status === 403){ try{ localStorage.removeItem(key); }catch{} } throw new Error("Home Assistant sign-in expired"); }
+      const j = await r.json(); t.access_token = j.access_token; t.expires = Date.now() + j.expires_in * 1000;
+      try{ localStorage.setItem(key, JSON.stringify(t)); }catch{}
+    }
+  };
+}
+function savedLogin(){
+  for (const key of ["hd.oauth", "hassTokens"]){
+    try{ const t = JSON.parse(localStorage.getItem(key) || "null"); if (t?.refresh_token && t?.access_token) return tokenAuth(t, key); }catch{}
+  }
+  return null;
+}
+async function finishOAuth(){
+  const p = new URLSearchParams(location.search); const code = p.get("code");
+  if (!code || p.get("state") !== sessionStorage.getItem("hd.oauthState")) return;
+  sessionStorage.removeItem("hd.oauthState");
+  p.delete("code"); p.delete("state"); history.replaceState(null, "", location.pathname + (p.toString() ? "?" + p : ""));
+  try{
+    const r = await fetch(location.origin + "/auth/token", {method:"POST", body:new URLSearchParams({grant_type:"authorization_code", code, client_id:OAUTH_CLIENT})});
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    sessionStorage.removeItem("hd.oauthTries");
+    localStorage.setItem("hd.oauth", JSON.stringify({access_token:j.access_token, refresh_token:j.refresh_token, expires:Date.now() + j.expires_in * 1000, clientId:OAUTH_CLIENT}));
+  }catch(e){ toast("Home Assistant sign-in didn't finish. Please try again.", 6000); }
+}
+function signInWithHA(){
+  const tries = +(sessionStorage.getItem("hd.oauthTries") || 0);
+  if (tries >= 2){ setStatus("bad", "Not signed in"); toast("Couldn't sign in with Home Assistant. Open Settings to enter a token instead.", 8000); return; }
+  sessionStorage.setItem("hd.oauthTries", tries + 1);
+  const st = Math.random().toString(36).slice(2); sessionStorage.setItem("hd.oauthState", st);
+  const back = location.origin + location.pathname;
+  location.href = `${location.origin}/auth/authorize?response_type=code&client_id=${encodeURIComponent(OAUTH_CLIENT)}&redirect_uri=${encodeURIComponent(back)}&state=${st}`;
+}
 setInterval(async () => {
   if (!hostAuthObj || !(ha instanceof HAClient)) return;
   try{ if (hostAuthObj.expired) await hostAuthObj.refreshAccessToken(); ha.token = hostAuthObj.accessToken; }catch{}
@@ -1023,9 +1068,18 @@ async function publishShared(){
 async function start(){
   ha?.close(); states.clear(); areaOfEntity = {}; hiddenEntities = new Set();
   let token = cfg.token; hostAuthObj = null;
-  if (!token && !cfg.demo && !cfg.url){
+  if (!token && !cfg.demo && (!cfg.url || haOrigin(cfg.url) === location.origin)){
     hostAuthObj = hostAuth();
-    if (hostAuthObj){ try{ if (hostAuthObj.expired) await hostAuthObj.refreshAccessToken(); }catch{} token = hostAuthObj.accessToken; }
+    if (!hostAuthObj && servedByHA()){
+      await finishOAuth();
+      hostAuthObj = savedLogin();
+      if (!hostAuthObj){ setStatus("", "Signing in…"); signInWithHA(); return; }
+    }
+    if (hostAuthObj){
+      try{ if (hostAuthObj.expired) await hostAuthObj.refreshAccessToken(); }
+      catch{ if (servedByHA() && !hostAuth()){ signInWithHA(); return; } }
+      token = hostAuthObj.accessToken;
+    }
   }
   const useDemo = cfg.demo || !token;
   ha = useDemo ? new DemoClient() : new HAClient(baseUrl(), token);

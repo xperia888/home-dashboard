@@ -29,10 +29,11 @@ Until you connect it, the dashboard runs on **demo data**, so you can try everyt
 
 1. Copy `index.html` to your Home Assistant config folder as `/config/www/dashboard/index.html` (create `www` if it doesn't exist; use the File editor, Samba or Studio Code Server add-on). Restart Home Assistant if `www` was new.
 2. Open `http://<your-ha-address>:8123/local/dashboard/index.html`.
-3. In Home Assistant, open your profile → **Security** → **Long-lived access tokens** → **Create token**, and copy it.
-4. On the dashboard, open **Settings** (gear icon), leave the URL empty, paste the token and press **Save & connect**.
+3. The first time on each device, the dashboard sends you to Home Assistant's normal sign-in page and then comes straight back, signed in. If you're already signed in to Home Assistant in that browser, it skips this. No URL or token is needed.
 
-To show it in the Home Assistant sidebar, go to **Settings → Dashboards → Add dashboard → Webpage** and enter `/local/dashboard/index.html`. Use this relative address rather than `http://<ip>:8123/...`: it then works both at home and through your https domain (a secure page can't embed an http one). Shown inside Home Assistant this way, the dashboard signs in with your Home Assistant session, so steps 3 and 4 aren't needed. After updating `index.html`, add `?v=<anything new>` to that address so browsers don't keep the old copy.
+(Long-lived tokens still work: put one in Settings if you prefer, for example on a kiosk browser that can't show the sign-in page.)
+
+To show it in the Home Assistant sidebar, go to **Settings → Dashboards → Add dashboard → Webpage** and enter `/local/dashboard/index.html`. Use this relative address rather than `http://<ip>:8123/...`: it then works both at home and through your https domain (a secure page can't embed an http one). Shown inside Home Assistant this way, the dashboard signs in with your Home Assistant session, so it doesn't ask you to sign in at all. After updating `index.html`, add `?v=<anything new>` to that address so browsers don't keep the old copy.
 
 ## Updating and checking your version
 
