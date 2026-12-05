@@ -2731,7 +2731,7 @@ function wakeListen(){
   const follow = wakeSt.follow; wakeSt.follow = false;
   wakeSt.handler = null; wakeSt.ai = null; wakeSt.playUrl = null; wakeSt.err = null;
   const msg = {type:"assist_pipeline/run", start_stage:follow ? "stt" : "wake_word", end_stage:"tts",
-    input:follow ? {sample_rate:16000} : {sample_rate:16000, timeout:3600, audio_seconds_to_buffer:1.5}};
+    input:follow ? {sample_rate:16000} : {sample_rate:16000, timeout:3600}};
   if (wakeSt.convId) msg.conversation_id = wakeSt.convId;
   wakeSt.run = ha.runPipeline(msg, onWakeEvent);
   if (follow){ chime(); setWakeUi("listening"); stopSpeaking(); } else setWakeUi("on");
