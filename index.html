@@ -748,7 +748,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.05-2";
+const APP_VERSION = "2026.12.05-3";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -2667,7 +2667,10 @@ $("#micBtn").addEventListener("click", () => {
    The microphone is streamed to Home Assistant's own Assist pipeline (the preferred one, "Jarvis"):
    openWakeWord listens for "Hey Jarvis", then Whisper, the Jarvis agent (llama.cpp) and Piper answer.
    Audio only goes to your Home Assistant. It's set per screen with the ear button in the header. */
-var wakeSt = {on:false, ctx:null, stream:null, node:null, run:null, handler:null, ai:null, playUrl:null, err:null, follow:false, convId:null, retry:0, pending:false};
+var wakeSt = {on:false, ctx:null, stream:null, node:null, run:null, handler:null, ai:null, playUrl:null, err:null, follow:false, convId:null, retry:0, pending:false,
+  woke:false, timer:null, wasFollow:false};
+const WAKE_ANSWER_LIMIT = 25000, WAKE_FOLLOWUP_SILENCE = 7000;
+function wakeClearTimer(){ clearTimeout(wakeSt.timer); wakeSt.timer = null; }
 try{ wakeSt.on = !!store.get("wakeOn", false); }catch{}
 HAClient.prototype.runPipeline = function(msg, onEvent){
   const id = this.id++;
@@ -2733,8 +2736,13 @@ function wakeListen(){
   const msg = {type:"assist_pipeline/run", start_stage:follow ? "stt" : "wake_word", end_stage:"tts",
     input:follow ? {sample_rate:16000} : {sample_rate:16000, timeout:3600}};
   if (wakeSt.convId) msg.conversation_id = wakeSt.convId;
+  wakeSt.woke = follow; wakeSt.wasFollow = follow; wakeClearTimer();
   wakeSt.run = ha.runPipeline(msg, onWakeEvent);
-  if (follow){ chime(); setWakeUi("listening"); stopSpeaking(); } else setWakeUi("on");
+  if (follow){
+    chime(); setWakeUi("listening"); stopSpeaking();
+    // Nobody answered the follow-up question: stop listening and go back to waiting for "Hey Jarvis".
+    wakeSt.timer = setTimeout(() => { wakeEndAudio(); }, WAKE_FOLLOWUP_SILENCE);
+  } else setWakeUi("on");
 }
 function wakeEndAudio(){ if (wakeSt.handler != null){ ha.sendBinary(new Uint8Array([wakeSt.handler])); wakeSt.handler = null; } }
 function onWakeEvent(ev){
@@ -2742,15 +2750,21 @@ function onWakeEvent(ev){
   switch (ev.type){
     case "run-start": wakeSt.handler = d.runner_data?.stt_binary_handler_id ?? null; break;
     case "wake_word-end":
-      if (d.wake_word_output && Object.keys(d.wake_word_output).length){ stopSpeaking(); chime(); setWakeUi("listening"); }
+      if (d.wake_word_output && Object.keys(d.wake_word_output).length){ wakeSt.woke = true; stopSpeaking(); chime(); setWakeUi("listening"); }
       break;
+    case "stt-vad-start": if (wakeSt.wasFollow) wakeClearTimer(); break;
     case "stt-end": {
       wakeEndAudio(); setWakeUi("thinking");
       const t = (d.stt_output?.text || "").trim();
-      if (t){ chatPush({who:"me", text:t}); wakeSt.ai = chatPush({who:"ai", thinking:true}); }
+      if (t){
+        chatPush({who:"me", text:t}); wakeSt.ai = chatPush({who:"ai", thinking:true});
+        wakeClearTimer();
+        wakeSt.timer = setTimeout(wakeGiveUp, WAKE_ANSWER_LIMIT);
+      }
       break;
     }
     case "intent-end": {
+      wakeClearTimer();
       const r = d.intent_output || {};
       wakeSt.convId = r.conversation_id || wakeSt.convId;
       wakeSt.follow = !!r.continue_conversation;
@@ -2763,12 +2777,35 @@ function onWakeEvent(ev){
     case "run-end": wakeRunEnded(); break;
   }
 }
+function wakeGiveUp(){
+  // The assistant is taking too long (usually the AI going round in circles). Stop waiting so the
+  // screen is usable again; a late answer is ignored.
+  if (wakeSt.run == null) return;
+  const ai = wakeSt.ai;
+  wakeSt.err = null; wakeSt.playUrl = null; wakeSt.follow = false;
+  try{ ha.subs?.delete(wakeSt.run); }catch{}
+  wakeSt.run = null; wakeSt.handler = null; wakeSt.ai = null; wakeClearTimer();
+  const msg = "Sorry, I couldn't work that one out. Please try saying it another way.";
+  if (ai){ Object.assign(ai, {thinking:false, text:msg, src:"Jarvis · hands-free"}); renderChat(); showChat(true); }
+  speak(msg);
+  setWakeUi("on"); setTimeout(wakeListen, 400);
+}
 async function wakeRunEnded(){
   if (wakeSt.run == null) return;
   try{ ha.subs?.delete(wakeSt.run); }catch{}
+  wakeClearTimer();
   wakeSt.run = null; wakeSt.handler = null;
   const err = wakeSt.err; wakeSt.err = null;
-  const quiet = !err || /timeout|no-text|no_text/.test(err.code || "");
+  const afterWake = wakeSt.woke;
+  // Problems after "Hey Jarvis" (misheard, nothing said, the AI failing) are normal: answer and listen again right away.
+  // Only errors before the wake word (the pipeline itself is broken) are retried slowly.
+  const quiet = !err || afterWake || /timeout|no-text|no_text/.test(err.code || "");
+  if (err && afterWake && !wakeSt.wasFollow){
+    const msg = /no-text|no_text/.test(err.code || "") ? "Sorry, I didn't catch that." : "Sorry, something went wrong with that one.";
+    if (wakeSt.ai){ Object.assign(wakeSt.ai, {thinking:false, text:msg}); renderChat(); }
+    else { chatPush({who:"ai", text:msg, src:"Jarvis · hands-free"}); showChat(true); }
+    speak(msg);
+  }
   if (wakeSt.ai?.thinking){ Object.assign(wakeSt.ai, {thinking:false, text:"Sorry, I didn't catch that."}); renderChat(); }
   wakeSt.ai = null;
   if (wakeSt.playUrl && wakeSt.on){
@@ -2805,6 +2842,7 @@ function wakeAutoStart(){ if (wakeSt.on && wakeSt.run == null) wakeEnable().then
 $("#wakeBtn").addEventListener("click", async () => {
   if (wakeSt.on){
     wakeSt.on = false; store.set("wakeOn", false);
+    wakeClearTimer();
     if (wakeSt.run != null){ wakeEndAudio(); try{ ha.subs?.delete(wakeSt.run); }catch{} wakeSt.run = null; }
     wakeAudioStop(); setWakeUi(); toast("Hands-free is off on this screen.");
     return;
