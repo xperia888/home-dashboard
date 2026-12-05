@@ -404,6 +404,16 @@ main{flex:1;min-height:0;position:relative}
   .w-temp,.w-icon{font-size:36px}
   .w-days{padding-top:8px}
 }
+/* "Hey Jarvis" hands-free button */
+.wake{position:relative}
+.wake.on{border-color:var(--ok);color:var(--ok)}
+.wake.on::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.wake.listening{background:var(--bad);border-color:var(--bad);color:#fff;animation:pulse 1.2s infinite}
+.wake.listening::after{display:none}
+.wake.thinking{border-color:var(--accent-2);color:var(--accent-2)}
+.wake.speaking{border-color:var(--accent);color:var(--accent)}
+.wake.err{border-color:var(--bad);color:var(--bad)}
+.wake.err::after{background:var(--bad)}
 </style>
 </head>
 <body>
@@ -425,6 +435,9 @@ main{flex:1;min-height:0;position:relative}
         <svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
       </button>
     </form>
+    <button class="btn icon wake" id="wakeBtn" type="button" title='Hands-free: say "Hey Jarvis"' aria-label='Hands-free: say "Hey Jarvis"' aria-pressed="false">
+      <svg class="i" viewBox="0 0 24 24"><path d="M6 8.5a6 6 0 0 1 12 0c0 3.5-3 4.5-3 7.5a3 3 0 0 1-6 0"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0"/><path d="M2.5 5.5a10 10 0 0 0 0 7M21.5 5.5a10 10 0 0 1 0 7"/></svg>
+    </button>
     <span class="pill" id="status"><span class="dot"></span><span>Not connected</span></span>
     <button class="btn icon" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">
       <svg class="i" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -735,7 +748,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.05-1";
+const APP_VERSION = "2026.12.05-2";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -1084,6 +1097,7 @@ async function publishShared(){
 }
 
 async function start(){
+  wakeReset();
   ha?.close(); states.clear(); areaOfEntity = {}; hiddenEntities = new Set();
   let token = cfg.token; hostAuthObj = null;
   // Served by Home Assistant with no token: always sign in with Home Assistant at this address.
@@ -1126,6 +1140,7 @@ async function start(){
     scheduleRender(entity_id);
   });
   renderAll();
+  wakeAutoStart();
 }
 
 async function loadRegistries(){
@@ -2647,6 +2662,158 @@ $("#micBtn").addEventListener("click", () => {
   rec.onend = () => { listening = false; $("#micBtn").classList.remove("listening"); $("#voiceInput").placeholder = 'Try "turn off the kitchen lights"'; };
   rec.start();
 });
+
+/* ---------- "Hey Jarvis" hands-free voice ----------
+   The microphone is streamed to Home Assistant's own Assist pipeline (the preferred one, "Jarvis"):
+   openWakeWord listens for "Hey Jarvis", then Whisper, the Jarvis agent (llama.cpp) and Piper answer.
+   Audio only goes to your Home Assistant. It's set per screen with the ear button in the header. */
+var wakeSt = {on:false, ctx:null, stream:null, node:null, run:null, handler:null, ai:null, playUrl:null, err:null, follow:false, convId:null, retry:0, pending:false};
+try{ wakeSt.on = !!store.get("wakeOn", false); }catch{}
+HAClient.prototype.runPipeline = function(msg, onEvent){
+  const id = this.id++;
+  this.subs.set(id, onEvent);
+  this.pending.set(id, {resolve(){}, reject(err){ onEvent({type:"error", data:{code:"request-failed", message:err.message}}); onEvent({type:"run-end", data:{}}); }});
+  this.ws.send(JSON.stringify({...msg, id}));
+  return id;
+};
+HAClient.prototype.sendBinary = function(buf){ if (this.ws?.readyState === 1) this.ws.send(buf); };
+function setWakeUi(state, title){
+  const b = $("#wakeBtn"); if (!b) return;
+  b.classList.remove("on", "listening", "thinking", "speaking", "err");
+  if (wakeSt.on) b.classList.add(state || "on");
+  b.setAttribute("aria-pressed", String(wakeSt.on));
+  b.title = title || (wakeSt.on ? 'Listening for "Hey Jarvis". Tap to turn hands-free off.' : 'Hands-free: tap, then say "Hey Jarvis"');
+  if (state === "listening") $("#voiceInput").placeholder = "Listening…";
+  else if (state === "thinking") $("#voiceInput").placeholder = "Thinking…";
+  else $("#voiceInput").placeholder = 'Try "turn off the kitchen lights"';
+}
+async function wakeAudioStart(){
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error("The microphone only works when the dashboard is opened over https:// (your domain) or localhost.");
+  if (!wakeSt.ctx){
+    wakeSt.stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1}});
+    const AC = window.AudioContext || window.webkitAudioContext;
+    wakeSt.ctx = new AC();
+    const src = wakeSt.ctx.createMediaStreamSource(wakeSt.stream);
+    wakeSt.node = wakeSt.ctx.createScriptProcessor(4096, 1, 1);
+    const ratio = wakeSt.ctx.sampleRate / 16000;
+    wakeSt.node.onaudioprocess = ev => {
+      if (wakeSt.handler == null || !(ha instanceof HAClient)) return;
+      const inp = ev.inputBuffer.getChannelData(0), len = Math.floor(inp.length / ratio), out = new Int16Array(len);
+      for (let i = 0; i < len; i++){   // average each window: a cheap low-pass before dropping to 16 kHz
+        const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio));
+        let s = 0; for (let j = a; j < b; j++) s += inp[j];
+        out[i] = Math.max(-1, Math.min(1, s / (b - a))) * 0x7fff;
+      }
+      const buf = new Uint8Array(1 + out.byteLength); buf[0] = wakeSt.handler; buf.set(new Uint8Array(out.buffer), 1);
+      ha.sendBinary(buf);
+    };
+    src.connect(wakeSt.node); wakeSt.node.connect(wakeSt.ctx.destination);   // outputs silence; needed for it to run
+  }
+  if (wakeSt.ctx.state === "suspended") await wakeSt.ctx.resume().catch(() => {});
+  return wakeSt.ctx.state === "running";
+}
+function wakeAudioStop(){
+  try{ wakeSt.node?.disconnect(); }catch{} try{ wakeSt.stream?.getTracks().forEach(t => t.stop()); }catch{} try{ wakeSt.ctx?.close(); }catch{}
+  wakeSt.ctx = wakeSt.stream = wakeSt.node = null;
+}
+function chime(up = true){
+  try{
+    const c = wakeSt.ctx; if (!c) return; const t = c.currentTime;
+    for (const [i, f] of (up ? [660, 990] : [990, 660]).entries()){
+      const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; o.connect(g); g.connect(c.destination);
+      g.gain.setValueAtTime(0, t + i * .09); g.gain.linearRampToValueAtTime(.18, t + i * .09 + .01); g.gain.exponentialRampToValueAtTime(.001, t + i * .09 + .12);
+      o.start(t + i * .09); o.stop(t + i * .09 + .13);
+    }
+  }catch{}
+}
+function wakeListen(){
+  if (!wakeSt.on || wakeSt.run != null || !(ha instanceof HAClient) || ha.ws?.readyState !== 1 || !wakeSt.ctx) return;
+  const follow = wakeSt.follow; wakeSt.follow = false;
+  wakeSt.handler = null; wakeSt.ai = null; wakeSt.playUrl = null; wakeSt.err = null;
+  const msg = {type:"assist_pipeline/run", start_stage:follow ? "stt" : "wake_word", end_stage:"tts",
+    input:follow ? {sample_rate:16000} : {sample_rate:16000, timeout:3600, audio_seconds_to_buffer:1.5}};
+  if (wakeSt.convId) msg.conversation_id = wakeSt.convId;
+  wakeSt.run = ha.runPipeline(msg, onWakeEvent);
+  if (follow){ chime(); setWakeUi("listening"); stopSpeaking(); } else setWakeUi("on");
+}
+function wakeEndAudio(){ if (wakeSt.handler != null){ ha.sendBinary(new Uint8Array([wakeSt.handler])); wakeSt.handler = null; } }
+function onWakeEvent(ev){
+  const d = ev.data || {};
+  switch (ev.type){
+    case "run-start": wakeSt.handler = d.runner_data?.stt_binary_handler_id ?? null; break;
+    case "wake_word-end":
+      if (d.wake_word_output && Object.keys(d.wake_word_output).length){ stopSpeaking(); chime(); setWakeUi("listening"); }
+      break;
+    case "stt-end": {
+      wakeEndAudio(); setWakeUi("thinking");
+      const t = (d.stt_output?.text || "").trim();
+      if (t){ chatPush({who:"me", text:t}); wakeSt.ai = chatPush({who:"ai", thinking:true}); }
+      break;
+    }
+    case "intent-end": {
+      const r = d.intent_output || {};
+      wakeSt.convId = r.conversation_id || wakeSt.convId;
+      wakeSt.follow = !!r.continue_conversation;
+      const speech = r.response?.speech?.plain?.speech || "Done.";
+      if (wakeSt.ai){ Object.assign(wakeSt.ai, {thinking:false, text:speech, src:"Jarvis · hands-free"}); renderChat(); showChat(true); }
+      break;
+    }
+    case "tts-end": { const u = d.tts_output?.url; if (u) wakeSt.playUrl = /^https?:/.test(u) ? u : baseUrl() + u; break; }
+    case "error": wakeSt.err = d; break;
+    case "run-end": wakeRunEnded(); break;
+  }
+}
+async function wakeRunEnded(){
+  if (wakeSt.run == null) return;
+  try{ ha.subs?.delete(wakeSt.run); }catch{}
+  wakeSt.run = null; wakeSt.handler = null;
+  const err = wakeSt.err; wakeSt.err = null;
+  const quiet = !err || /timeout|no-text|no_text/.test(err.code || "");
+  if (wakeSt.ai?.thinking){ Object.assign(wakeSt.ai, {thinking:false, text:"Sorry, I didn't catch that."}); renderChat(); }
+  wakeSt.ai = null;
+  if (wakeSt.playUrl && wakeSt.on){
+    setWakeUi("speaking");
+    const url = wakeSt.playUrl; wakeSt.playUrl = null;
+    await new Promise(res => { const a = new Audio(url); currentAudio = a; a.onended = a.onerror = res; a.play().catch(res); });
+  }
+  if (!wakeSt.on) return;
+  if (quiet){ wakeSt.retry = 0; setWakeUi("on"); setTimeout(wakeListen, 250); return; }
+  // Something is wrong (e.g. no wake word engine in the pipeline): say so on the button and retry, slower each time.
+  wakeSt.retry++; wakeSt.follow = false;
+  setWakeUi("err", "Hands-free problem: " + (err.message || err.code) + ". Retrying…");
+  if (wakeSt.retry === 1) toast("Hey Jarvis: " + (err.message || err.code), 6000);
+  setTimeout(wakeListen, Math.min(60000, 2000 * 2 ** wakeSt.retry));
+}
+function wakeReset(){ if (typeof wakeSt === "undefined") return; wakeSt.run = null; wakeSt.handler = null; }
+async function wakeEnable(){
+  if (!(ha instanceof HAClient)){ toast("Hands-free needs a connection to Home Assistant."); return false; }
+  try{
+    const running = await wakeAudioStart();
+    if (!running){
+      setWakeUi("err", "Tap anywhere on the dashboard to start listening.");
+      const go = async () => { if (await wakeAudioStart()){ setWakeUi("on"); wakeListen(); } };
+      document.addEventListener("pointerdown", go, {once:true});
+      return true;
+    }
+    wakeListen(); return true;
+  }catch(err){
+    toast(err.name === "NotAllowedError" ? "Microphone permission was denied, so hands-free can't listen." : err.message, 7000);
+    return false;
+  }
+}
+function wakeAutoStart(){ if (wakeSt.on && wakeSt.run == null) wakeEnable().then(ok => { if (!ok){ wakeSt.on = false; setWakeUi(); } }); else setWakeUi(wakeSt.run != null ? "on" : undefined); }
+$("#wakeBtn").addEventListener("click", async () => {
+  if (wakeSt.on){
+    wakeSt.on = false; store.set("wakeOn", false);
+    if (wakeSt.run != null){ wakeEndAudio(); try{ ha.subs?.delete(wakeSt.run); }catch{} wakeSt.run = null; }
+    wakeAudioStop(); setWakeUi(); toast("Hands-free is off on this screen.");
+    return;
+  }
+  wakeSt.on = true; store.set("wakeOn", true); setWakeUi("on");
+  if (await wakeEnable()){ chime(); toast('Hands-free is on. Say "Hey Jarvis", then your question.', 5000); }
+  else { wakeSt.on = false; store.set("wakeOn", false); setWakeUi(); }
+});
+setWakeUi();
 
 /* ---------- PIN lock ----------
    A convenience lock for shared screens. The PIN is stored hashed with a random salt, but the
