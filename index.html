@@ -748,7 +748,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.05-3";
+const APP_VERSION = "2026.12.05-5";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -2668,7 +2668,9 @@ $("#micBtn").addEventListener("click", () => {
    openWakeWord listens for "Hey Jarvis", then Whisper, the Jarvis agent (llama.cpp) and Piper answer.
    Audio only goes to your Home Assistant. It's set per screen with the ear button in the header. */
 var wakeSt = {on:false, ctx:null, stream:null, node:null, run:null, handler:null, ai:null, playUrl:null, err:null, follow:false, convId:null, retry:0, pending:false,
-  woke:false, timer:null, wasFollow:false};
+  woke:false, timer:null, wasFollow:false, muteUntil:0, quietFollow:false, queue:[], queueing:false, stage2:false};
+function wakeSend(pcm){ const buf = new Uint8Array(1 + pcm.byteLength); buf[0] = wakeSt.handler; buf.set(new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength), 1); ha.sendBinary(buf); }
+const WAKE_CHIME_MUTE = 550;   // ms of silence sent while the chime plays, so it isn't taken as the start of speech
 const WAKE_ANSWER_LIMIT = 25000, WAKE_FOLLOWUP_SILENCE = 7000;
 function wakeClearTimer(){ clearTimeout(wakeSt.timer); wakeSt.timer = null; }
 try{ wakeSt.on = !!store.get("wakeOn", false); }catch{}
@@ -2700,15 +2702,17 @@ async function wakeAudioStart(){
     wakeSt.node = wakeSt.ctx.createScriptProcessor(4096, 1, 1);
     const ratio = wakeSt.ctx.sampleRate / 16000;
     wakeSt.node.onaudioprocess = ev => {
-      if (wakeSt.handler == null || !(ha instanceof HAClient)) return;
+      if (!(ha instanceof HAClient) || (wakeSt.handler == null && !wakeSt.queueing)) return;
       const inp = ev.inputBuffer.getChannelData(0), len = Math.floor(inp.length / ratio), out = new Int16Array(len);
-      for (let i = 0; i < len; i++){   // average each window: a cheap low-pass before dropping to 16 kHz
+      if (performance.now() < wakeSt.muteUntil) len && out.fill(0);
+      else for (let i = 0; i < len; i++){   // average each window: a cheap low-pass before dropping to 16 kHz
         const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio));
         let s = 0; for (let j = a; j < b; j++) s += inp[j];
         out[i] = Math.max(-1, Math.min(1, s / (b - a))) * 0x7fff;
       }
-      const buf = new Uint8Array(1 + out.byteLength); buf[0] = wakeSt.handler; buf.set(new Uint8Array(out.buffer), 1);
-      ha.sendBinary(buf);
+      // Between "Hey Jarvis" and the start of the command recording, keep what's said and send it once that starts.
+      if (wakeSt.handler == null){ if (wakeSt.queue.length < 120) wakeSt.queue.push(out); return; }
+      wakeSend(out);
     };
     src.connect(wakeSt.node); wakeSt.node.connect(wakeSt.ctx.destination);   // outputs silence; needed for it to run
   }
@@ -2720,6 +2724,7 @@ function wakeAudioStop(){
   wakeSt.ctx = wakeSt.stream = wakeSt.node = null;
 }
 function chime(up = true){
+  wakeSt.muteUntil = performance.now() + WAKE_CHIME_MUTE;
   try{
     const c = wakeSt.ctx; if (!c) return; const t = c.currentTime;
     for (const [i, f] of (up ? [660, 990] : [990, 660]).entries()){
@@ -2731,15 +2736,20 @@ function chime(up = true){
 }
 function wakeListen(){
   if (!wakeSt.on || wakeSt.run != null || !(ha instanceof HAClient) || ha.ws?.readyState !== 1 || !wakeSt.ctx) return;
-  const follow = wakeSt.follow; wakeSt.follow = false;
+  const follow = wakeSt.follow, stage2 = wakeSt.stage2; wakeSt.follow = false; wakeSt.stage2 = false;
   wakeSt.handler = null; wakeSt.ai = null; wakeSt.playUrl = null; wakeSt.err = null;
-  const msg = {type:"assist_pipeline/run", start_stage:follow ? "stt" : "wake_word", end_stage:"tts",
+  if (!stage2){ wakeSt.queue = []; wakeSt.queueing = false; }
+  // Two steps: one recording only listens for "Hey Jarvis"; the command gets a fresh recording, so the end of
+  // the word "Jarvis" (already on its way to Home Assistant when it's detected) can't be taken as the command.
+  const msg = {type:"assist_pipeline/run", start_stage:follow ? "stt" : "wake_word", end_stage:follow ? "tts" : "wake_word",
     input:follow ? {sample_rate:16000} : {sample_rate:16000, timeout:3600}};
   if (wakeSt.convId) msg.conversation_id = wakeSt.convId;
-  wakeSt.woke = follow; wakeSt.wasFollow = follow; wakeClearTimer();
+  wakeSt.woke = follow; wakeSt.wasFollow = follow && !stage2; wakeClearTimer();
   wakeSt.run = ha.runPipeline(msg, onWakeEvent);
+  const quietly = wakeSt.quietFollow; wakeSt.quietFollow = false;
   if (follow){
-    chime(); setWakeUi("listening"); stopSpeaking();
+    if (!quietly) chime();
+    setWakeUi("listening"); stopSpeaking();
     // Nobody answered the follow-up question: stop listening and go back to waiting for "Hey Jarvis".
     wakeSt.timer = setTimeout(() => { wakeEndAudio(); }, WAKE_FOLLOWUP_SILENCE);
   } else setWakeUi("on");
@@ -2748,11 +2758,20 @@ function wakeEndAudio(){ if (wakeSt.handler != null){ ha.sendBinary(new Uint8Arr
 function onWakeEvent(ev){
   const d = ev.data || {};
   switch (ev.type){
-    case "run-start": wakeSt.handler = d.runner_data?.stt_binary_handler_id ?? null; break;
-    case "wake_word-end":
-      if (d.wake_word_output && Object.keys(d.wake_word_output).length){ wakeSt.woke = true; stopSpeaking(); chime(); setWakeUi("listening"); }
+    case "run-start":
+      wakeSt.handler = d.runner_data?.stt_binary_handler_id ?? null;
+      if (wakeSt.handler != null){ for (const q of wakeSt.queue) wakeSend(q); }
+      wakeSt.queue = []; wakeSt.queueing = false;
       break;
-    case "stt-vad-start": if (wakeSt.wasFollow) wakeClearTimer(); break;
+    case "wake_word-end":
+      if (d.wake_word_output && Object.keys(d.wake_word_output).length){
+        wakeSt.woke = true; stopSpeaking(); chime(); setWakeUi("listening");
+        // Stop feeding the wake-word recording; queue the command until its own recording starts.
+        wakeSt.handler = null; wakeSt.queue = []; wakeSt.queueing = true;
+        wakeSt.follow = true; wakeSt.stage2 = true; wakeSt.quietFollow = true;
+      }
+      break;
+    case "stt-vad-start": wakeClearTimer(); break;
     case "stt-end": {
       wakeEndAudio(); setWakeUi("thinking");
       const t = (d.stt_output?.text || "").trim();
@@ -2796,12 +2815,22 @@ async function wakeRunEnded(){
   wakeClearTimer();
   wakeSt.run = null; wakeSt.handler = null;
   const err = wakeSt.err; wakeSt.err = null;
+  if (wakeSt.stage2 && wakeSt.on && !err){ wakeListen(); return; }   // "Hey Jarvis" heard: start the command recording now
+  if (wakeSt.stage2){ wakeSt.stage2 = false; wakeSt.follow = false; wakeSt.queueing = false; wakeSt.queue = []; }
   const afterWake = wakeSt.woke;
   // Problems after "Hey Jarvis" (misheard, nothing said, the AI failing) are normal: answer and listen again right away.
   // Only errors before the wake word (the pipeline itself is broken) are retried slowly.
   const quiet = !err || afterWake || /timeout|no-text|no_text/.test(err.code || "");
-  if (err && afterWake && !wakeSt.wasFollow){
-    const msg = /no-text|no_text/.test(err.code || "") ? "Sorry, I didn't catch that." : "Sorry, something went wrong with that one.";
+  const noText = err && /no-text|no_text/.test(err.code || "");
+  if (noText && afterWake && !wakeSt.wasFollow){
+    // Heard nothing usable right after "Hey Jarvis" (often a pause before speaking): keep listening once more, silently.
+    wakeSt.follow = true; wakeSt.quietFollow = true; wakeSt.retry = 0;
+    setWakeUi("listening"); setTimeout(wakeListen, 50);
+    return;
+  }
+  if (noText && wakeSt.wasFollow){ /* nothing said after a follow-up: just go back to waiting for "Hey Jarvis" */ }
+  else if (err && afterWake && !wakeSt.wasFollow){
+    const msg = "Sorry, something went wrong with that one.";
     if (wakeSt.ai){ Object.assign(wakeSt.ai, {thinking:false, text:msg}); renderChat(); }
     else { chatPush({who:"ai", text:msg, src:"Jarvis · hands-free"}); showChat(true); }
     speak(msg);
