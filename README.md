@@ -75,6 +75,12 @@ What llama.cpp needs:
 - llama-server allows requests from web pages by default, so no CORS setup is needed.
 - **https:** browsers block an `https://` page from calling a plain `http://` address. If you open the dashboard over https (for example through Nabu Casa), llama.cpp has to be behind https too, for example through a reverse proxy. Opening the dashboard over `http://` on your home network works as is. Note that the microphone needs https, so on plain http you type commands instead of speaking them.
 
+### Chat with Jarvis
+
+The **Jarvis** tab is a full chat. Type (Enter sends, Shift+Enter adds a line), tap a suggestion, or use the mic. Jarvis answers any question, not just home control: facts, maths, recipes, explanations, ideas or small talk, and it remembers the conversation. In the same chat it can still control the house ("yes, dim the lights"). Replies in the chat can be longer than spoken ones. **🔊 Speak** reads replies aloud, and **New chat** starts over. The conversation is kept in that browser and also shows in the pop-up under the command bar. Saying or typing "show Jarvis" opens the tab.
+
+General questions need an AI brain. Jarvis uses your llama.cpp server when this screen can reach it. Otherwise it asks Home Assistant using the conversation agent of your preferred Assist pipeline, so if that pipeline uses an AI agent (for example a llama.cpp, Ollama or OpenAI conversation integration), general questions work there too, including over https. Home Assistant's built-in agent only controls devices, and the chat says so when that's all it has.
+
 ### Jarvis voice
 
 In **Settings → Assistant voice**, **Jarvis** (the default) uses the best British male voice the device has, slightly lower and faster, and the llama.cpp assistant talks like J.A.R.V.I.S. and calls you "sir" (switch to **Friendly** under personality). Press **Preview** to hear it, and adjust pitch and speed.
