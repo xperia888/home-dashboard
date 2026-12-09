@@ -215,6 +215,29 @@ main{flex:1;min-height:0;position:relative}
 .dots{display:inline-flex;gap:3px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite}
 .dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
 @keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+/* Jarvis chat tab */
+#view-jarvis{display:none;flex-direction:column;gap:0;padding:0;overflow:hidden}
+#view-jarvis.on{display:flex}
+.jv-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex:none}
+.jv-av{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;color:#fff;
+  background:radial-gradient(circle at 35% 30%,#7dd3fc,#2563eb 60%,#1e3a8a);box-shadow:0 0 0 3px rgba(59,130,246,.18),0 0 18px rgba(59,130,246,.45)}
+.jv-av.busy{animation:jvGlow 1.4s ease-in-out infinite}
+@keyframes jvGlow{50%{box-shadow:0 0 0 6px rgba(59,130,246,.25),0 0 28px rgba(59,130,246,.75)}}
+.jv-title b{display:block;font-size:16px;letter-spacing:.04em}
+.jv-title small{color:var(--muted);font-size:12px}
+#view-jarvis .chat-log{flex:1;min-height:0;padding:16px clamp(12px,4vw,48px);gap:10px;overscroll-behavior:contain}
+#view-jarvis .msg{max-width:min(760px,86%);font-size:15px;padding:9px 13px}
+.jv-empty{margin:auto;text-align:center;color:var(--muted);max-width:480px;padding:12px}
+.jv-empty .jv-av{width:64px;height:64px;font-size:24px;margin:0 auto 12px}
+.jv-sugg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.jv-sugg button{border:1px solid var(--line);background:var(--panel-2);border-radius:999px;padding:7px 12px;font-size:13px}
+.jv-input{display:flex;gap:8px;align-items:flex-end;padding:10px 12px;border-top:1px solid var(--line);flex:none}
+.jv-input textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--panel-2);border-radius:18px;padding:9px 14px;max-height:140px;min-height:40px;line-height:1.35;outline:none}
+.jv-input textarea:focus{border-color:var(--accent-2)}
+.jv-input .mic,.jv-send{width:40px;height:40px}
+.jv-send{border-radius:50%;border:0;background:var(--text);color:var(--bg);display:grid;place-items:center;flex:none}
+.jv-send:disabled{opacity:.35}
+.btn.on{background:var(--accent-2);color:#fff;border-color:transparent}
 .mic{width:36px;height:36px;border-radius:50%;border:0;background:var(--accent-2);color:#fff;display:grid;place-items:center;flex:none}
 .mic.listening{background:var(--bad);animation:pulse 1.2s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,93,93,.6)}100%{box-shadow:0 0 0 14px rgba(255,93,93,0)}}
@@ -458,6 +481,7 @@ main{flex:1;min-height:0;position:relative}
     <button class="tab" data-view="cal" role="tab">📅 Calendar</button>
     <button class="tab" data-view="photos" role="tab">🖼️ Photos</button>
     <button class="tab" data-view="draw" role="tab">🎨 Draw</button>
+    <button class="tab" data-view="jarvis" role="tab" id="jvTab">🤖 <span class="jv-name">Jarvis</span></button>
     <button class="tab phone-only" data-view="notes" role="tab">📝 Notes</button>
   </nav>
 
@@ -539,6 +563,27 @@ main{flex:1;min-height:0;position:relative}
     </section>
 
     <!-- DRAW: drawing board -->
+    <!-- JARVIS: chat with the assistant -->
+    <section class="view card" id="view-jarvis">
+      <div class="jv-head">
+        <div class="jv-av" id="jvAv">J</div>
+        <div class="jv-title"><b class="jv-name">J.A.R.V.I.S.</b><small id="jvBrain"></small></div>
+        <span class="spacer"></span>
+        <button class="btn sm" id="jvSpeak" type="button" aria-pressed="false" title="Read replies aloud">🔊 Speak</button>
+        <button class="btn sm" id="jvNew" type="button" title="Start a new conversation">New chat</button>
+      </div>
+      <div class="chat-log" id="jvLog" aria-live="polite"></div>
+      <form class="jv-input" id="jvForm" autocomplete="off">
+        <textarea id="jvInput" rows="1" placeholder="Message Jarvis…" aria-label="Message Jarvis"></textarea>
+        <button type="button" class="mic" id="jvMic" title="Speak" aria-label="Speak">
+          <svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <button type="submit" class="jv-send" id="jvSend" aria-label="Send" disabled>
+          <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+    </section>
+
     <section class="view" id="view-draw">
       <div class="sk-tools" id="boardTools"></div>
       <canvas class="board paper" id="board"></canvas>
@@ -748,7 +793,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.05-5";
+const APP_VERSION = "2026.12.09-1";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -784,7 +829,7 @@ const nameOf = e => e.attributes?.friendly_name || e.entity_id;
 const cfg = Object.assign({
   url: "", token: "", weather: "auto", calendars: [], lang: navigator.language || "en-US", demo: false,
   llmUrl: "https://192.168.1.79", llmKey: "", brain: "llm",
-  voice: "jarvis", voicePitch: .8, voiceRate: 1.05, haTtsVoice: "en_GB-alan-medium", persona: "jarvis", quick: true, speakAlways: false
+  voice: "jarvis", voicePitch: .8, voiceRate: 1.05, haTtsVoice: "en_GB-alan-medium", persona: "jarvis", quick: true, speakAlways: false, chatSpeak: false
 }, store.get("cfg", {}));
 // When served from Home Assistant (/local/...), the URL can be blank and the page origin is used.
 // Home Assistant always lives at the root of its address, so keep only scheme + host + port.
@@ -858,7 +903,10 @@ class HAClient {
     return [];
   }
   converse(text, language, conversation_id){
-    return this.send({type:"conversation/process", text, language, conversation_id});
+    // Use the conversation agent of the preferred Assist pipeline (for example an AI agent that also answers
+    // general questions), not only Home Assistant's built-in one that just controls devices.
+    const agent = assistAgent && !/^(homeassistant|conversation\.home_assistant)$/.test(assistAgent) ? {agent_id:assistAgent} : {};
+    return this.send({type:"conversation/process", text, language, conversation_id, ...agent});
   }
   async calendarEvents(entity_id, start, end){
     const u = `${baseUrl()}/api/calendars/${entity_id}?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`;
@@ -1061,6 +1109,17 @@ setInterval(async () => {
 const SHARED_KEY = "hd_shared";
 const SHARED_CFG = ["weather","calendars","lang","llmUrl","llmKey","brain","voice","voicePitch","voiceRate","haTtsVoice","persona","quick","speakAlways"];
 let isAdmin = false;
+var assistAgent = null, assistAgentName = null;
+async function loadAssistAgent(){
+  assistAgent = assistAgentName = null;
+  if (!(ha instanceof HAClient)) return;
+  try{
+    const r = await ha.send({type:"assist_pipeline/pipeline/list"});
+    const p = (r.pipelines || []).find(x => x.id === r.preferred_pipeline) || r.pipelines?.[0];
+    assistAgent = p?.conversation_engine || null;
+    const st = assistAgent && states.get(assistAgent); assistAgentName = st ? nameOf(st) : assistAgent;
+  }catch{}
+}
 async function loadShared(){
   if (!(ha instanceof HAClient)) return;
   try{ isAdmin = !!(await ha.send({type:"auth/current_user"}))?.is_admin; }catch{ isAdmin = false; }
@@ -1134,6 +1193,7 @@ async function start(){
   for (const s of await ha.getStates()) states.set(s.entity_id, s);
   await loadRegistries();
   await loadShared();
+  loadAssistAgent().then(() => updateBrainLabel?.());
   await ha.subscribe("state_changed", ev => {
     const {entity_id, new_state} = ev.data;
     if (new_state) states.set(entity_id, new_state); else states.delete(entity_id);
@@ -1174,7 +1234,7 @@ function scheduleRender(id){
 function renderAll(){ fillSettingsLists(); renderDevices(); renderCams(); renderWeather(); loadCalendar(); renderAC(); warmLlm(); photosLoaded = false; if (currentView === "photos") startPhotos(); }
 
 /* ---------- tabs ---------- */
-const VIEW_ORDER = ["home", "devices", "ac", "cams", "cal", "photos", "draw", "notes"];
+const VIEW_ORDER = ["home", "devices", "ac", "cams", "cal", "photos", "draw", "jarvis", "notes"];
 function moveTabIndicator(){
   const t = document.querySelector(".tab.on"), ind = $("#tabInd"); if (!t) return;
   ind.style.left = t.offsetLeft + "px"; ind.style.width = t.offsetWidth + "px";
@@ -1198,6 +1258,7 @@ function showView(v){
   if (v === "ac" || v === "home") renderAC();
   if (v === "draw") initBoard();
   if (v === "photos") startPhotos(); else stopPhotos();
+  if (v === "jarvis"){ $("#chat").hidden = true; renderChat(); if (!matchMedia("(pointer:coarse)").matches) setTimeout(() => $("#jvInput").focus(), 50); }
 }
 // On phones, notes move from Home into their own tab so nothing has to scroll.
 const phoneMQ = matchMedia("(max-width:640px)");
@@ -2318,7 +2379,7 @@ function findEntity(phrase){
   return bestScore >= .6 ? best : [];
 }
 const VIEW_WORDS = {home:"home", camera:"cams", cameras:"cams", calendar:"cal", devices:"devices", device:"devices", notes:"notes", weather:"home",
-  ac:"home", "air conditioning":"home", aircon:"home", "air conditioners":"home", photo:"photos", photos:"photos", pictures:"photos", "photo frame":"photos", drawing:"draw", "drawing board":"draw", whiteboard:"draw"};
+  ac:"home", "air conditioning":"home", aircon:"home", "air conditioners":"home", photo:"photos", photos:"photos", pictures:"photos", "photo frame":"photos", drawing:"draw", "drawing board":"draw", whiteboard:"draw", jarvis:"jarvis", chat:"jarvis", assistant:"jarvis"};
 function runLocalIntent(text){
   const t = text.toLowerCase().trim().replace(/[.!?]$/, "");
   let m;
@@ -2331,7 +2392,7 @@ function runLocalIntent(text){
     const on = climates().filter(acOn); if (!on.length) return "All AC zones are already off.";
     acCall("turn_off", on.map(z => z.entity_id)); return `Turning off ${on.length} AC zone${on.length === 1 ? "" : "s"}.`;
   }
-  if ((m = t.match(/^(?:show|open|go to)(?: the| my)? (drawing board|photo frame|air conditioning|air conditioners|home|cameras?|calendar|devices?|notes|weather|ac|aircon|photos?|pictures|drawing|whiteboard)\b/))){ showView(m[1] === "notes" && !phoneMQ.matches ? "home" : VIEW_WORDS[m[1]]); return `Showing ${m[1]}.`; }
+  if ((m = t.match(/^(?:show|open|go to)(?: the| my)? (drawing board|photo frame|air conditioning|air conditioners|home|cameras?|calendar|devices?|notes|weather|ac|aircon|photos?|pictures|drawing|whiteboard|jarvis|chat|assistant)\b/))){ showView(m[1] === "notes" && !phoneMQ.matches ? "home" : VIEW_WORDS[m[1]]); return `Showing ${m[1]}.`; }
   if ((m = t.match(/^(?:turn|switch) (on|off) (.+)$/) || t.match(/^(?:turn|switch) (.+) (on|off)$/))){
     const [state, what] = m[1] === "on" || m[1] === "off" ? [m[1], m[2]] : [m[2], m[1]];
     const ents = findEntity(what); if (!ents.length) return null;
@@ -2472,20 +2533,22 @@ async function llmFetch(path, opts = {}, ms = 90000){
     throw err;
   }finally{ clearTimeout(t); }
 }
-const LLM_RULES = `Answer with JSON only: {"reply": "<one short spoken sentence>", "actions": [{"service": "<domain>.<service>", "entity_id": "<id from the device list>", "data": {}}]}
+const LLM_RULES = `Answer with JSON only: {"reply": "<your answer>", "actions": [{"service": "<domain>.<service>", "entity_id": "<id from the device list>", "data": {}}]}
 Use actions only to control devices, otherwise "actions": []. Only use ids from the device list.
 Services: ${Object.entries(LLM_SERVICES).map(([d, v]) => `${d}: ${v.join(",")}`).join("; ")}.
 Data: light.turn_on {"brightness_pct":40}; climate.set_temperature {"temperature":24}; climate.set_hvac_mode {"hvac_mode":"cool"}; climate.set_fan_mode {"fan_mode":"low"}; cover.set_cover_position {"position":50}; media_player.volume_set {"volume_level":0.3}.
-Never unlock doors or disarm alarms. Answer other questions briefly.`;
+Never unlock doors or disarm alarms.
+You are also a full general assistant: answer ANY question (facts, science, history, maths, cooking, advice, translations, definitions, ideas, chit-chat) helpfully and accurately from your own knowledge, never say you can only control devices. If you are unsure, say so. Spoken replies: 1 to 3 natural sentences, no lists or markdown.
+When a message starts with [chat], the user is chatting by text: "reply" may be longer and conversational (up to about 150 words, plain text, line breaks allowed), remember the conversation, and ask a follow-up question when it helps.`;
 const PERSONAS = {
   jarvis:`You are J.A.R.V.I.S., the calm, quietly witty British AI butler who runs this home. Address the user as "sir". Be brief and polished.`,
   friendly:`You are the friendly voice assistant of this home. Be brief and warm.`
 };
-function llmMessages(text){
+function llmMessages(text, chat = false){
   // Instructions first and unchanged between requests, so llama.cpp can reuse its prompt cache.
   const sys = `${PERSONAS[cfg.persona] || PERSONAS.jarvis} /no_think\n${LLM_RULES}\nDevices (id | name | state | room):\n${homeContext()}`;
   const now = new Date().toLocaleString(undefined, {weekday:"short", hour:"numeric", minute:"2-digit", month:"short", day:"numeric"});
-  return [{role:"system", content:sys}, ...llmHistory.slice(-6), {role:"user", content:`(${now}) ${text}`}];
+  return [{role:"system", content:sys}, ...llmHistory.slice(chat ? -20 : -6), {role:"user", content:`(${now}) ${chat ? "[chat] " : ""}${text}`}];
 }
 function llmBody(messages, extra = {}){
   return {model:cfg.llmModel || "local", messages, temperature:.2, max_tokens:220, cache_prompt:true,
@@ -2532,22 +2595,23 @@ async function streamCompletion(body, onText){
     return raw;
   }finally{ clearTimeout(t); }
 }
-async function askLlm(text, onReply = () => {}){
+async function askLlm(text, onReply = () => {}, chat = false){
   const t0 = performance.now();
-  const messages = llmMessages(text);
+  const messages = llmMessages(text, chat);
+  const maxTok = chat ? 700 : 400;
   const feed = raw => { const p = partialReply(raw); if (p) onReply(p.text, p.done); };
   let raw;
-  try{ raw = await streamCompletion(llmBody(messages, {stream:true}), feed); }
+  try{ raw = await streamCompletion(llmBody(messages, {stream:true, max_tokens:maxTok}), feed); }
   catch(err){
     // Older llama-server builds reject some options; retry with the basics.
-    if (/answered (400|500)/.test(err.message)) raw = await streamCompletion({model:cfg.llmModel || "local", messages, temperature:.2, max_tokens:220, stream:true}, feed);
+    if (/answered (400|500)/.test(err.message)) raw = await streamCompletion({model:cfg.llmModel || "local", messages, temperature:.2, max_tokens:maxTok, stream:true}, feed);
     else throw err;
   }
   raw = raw.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
   let parsed = null;
   try{ parsed = JSON.parse(raw); }catch{ const m = raw.match(/\{[\s\S]*\}/); if (m) try{ parsed = JSON.parse(m[0]); }catch{} }
   if (!parsed || typeof parsed !== "object") parsed = {reply:raw || "Sorry, I didn't get an answer.", actions:[]};
-  llmHistory.push({role:"user", content:text}, {role:"assistant", content:JSON.stringify(parsed)}); llmHistory = llmHistory.slice(-12);
+  llmHistory.push({role:"user", content:text}, {role:"assistant", content:JSON.stringify(parsed)}); llmHistory = llmHistory.slice(-24); saveChat();
   const done = [], skipped = [];
   await Promise.all((Array.isArray(parsed.actions) ? parsed.actions : []).flatMap(a => {
     const [dom, svc] = String(a?.service || "").split(".");
@@ -2567,7 +2631,7 @@ function warmLlm(delay = 3000){
   clearTimeout(warmT);
   if (!llmBase() || cfg.brain === "assist_only" || llmBlockedReason()) return;
   warmT = setTimeout(() => {
-    llmFetch("/v1/models", {}, 8000).then(j => { llmModelName = j.data?.[0]?.id || j.models?.[0]?.name || null; }).catch(() => {});
+    llmFetch("/v1/models", {}, 8000).then(j => { llmModelName = j.data?.[0]?.id || j.models?.[0]?.name || null; updateBrainLabel(); }).catch(() => {});
     const msgs = llmMessages("hello");
     fetch(llmBase() + "/v1/chat/completions", {method:"POST", headers:{"Content-Type":"application/json", ...(cfg.llmKey ? {Authorization:"Bearer " + cfg.llmKey} : {})},
       body:JSON.stringify({model:cfg.llmModel || "local", messages:msgs, max_tokens:1, cache_prompt:true, chat_template_kwargs:{enable_thinking:false}})}).catch(() => {});
@@ -2575,34 +2639,44 @@ function warmLlm(delay = 3000){
 }
 
 /* chat panel under the command bar */
-let chatLog = [], chatHideT;
+// The conversation is shared by the pop-up under the command bar and the Jarvis tab, and kept in this browser.
+let chatLog = (store.get("chat", null)?.log || []).filter(m => !m.thinking), chatHideT;
+llmHistory = store.get("chat", null)?.hist || [];
+function saveChat(){ store.set("chat", {log:chatLog.filter(m => !m.thinking).slice(-60), hist:llmHistory}); }
+const JV_SUGG = ["Which lights are on?", "Make the living room cozy", "Explain black holes simply", "Quick dinner idea with chicken", "Tell me a joke"];
 function renderChat(){
-  const el = $("#chat");
-  el.querySelector(".chat-log").innerHTML = chatLog.map(m => `<div class="msg ${m.who}">${m.who === "ai" && m.src ? `<span class="msrc">${esc(m.src)}</span>` : ""}${m.thinking ? `<span class="dots"><i></i><i></i><i></i></span>` : esc(m.text)}${m.meta ? `<div class="meta">${m.meta.map(x => esc(x)).join("<br>")}</div>` : ""}</div>`).join("");
-  el.querySelector(".chat-log").scrollTop = 1e6;
+  const html = chatLog.map(m => `<div class="msg ${m.who}">${m.who === "ai" && m.src ? `<span class="msrc">${esc(m.src)}</span>` : ""}${m.thinking ? `<span class="dots"><i></i><i></i><i></i></span>` : esc(m.text)}${m.meta ? `<div class="meta">${m.meta.map(x => esc(x)).join("<br>")}</div>` : ""}</div>`).join("");
+  const pop = $("#chat .chat-log"); pop.innerHTML = html; pop.scrollTop = 1e6;
+  if (currentView !== "jarvis") return;
+  const jv = $("#jvLog"), nearEnd = jv.scrollHeight - jv.scrollTop - jv.clientHeight < 120;
+  const name = cfg.persona === "friendly" ? "your home assistant" : "J.A.R.V.I.S.";
+  jv.innerHTML = chatLog.length ? html : `<div class="jv-empty"><div class="jv-av">J</div><b>${cfg.persona === "friendly" ? "Hi! What can I do for you?" : "Good day, sir. How may I help?"}</b><div>Chat with ${name} about anything, or ask it to control the house.</div><div class="jv-sugg">${JV_SUGG.map(q => `<button type="button">${esc(q)}</button>`).join("")}</div></div>`;
+  if (nearEnd || chatLog.at(-1)?.who === "me") jv.scrollTop = 1e6;
+  $("#jvAv").classList.toggle("busy", chatLog.some(m => m.thinking));
 }
 function showChat(autoHide){
+  if (currentView === "jarvis") return;   // the Jarvis tab already shows the conversation
   $("#chat").hidden = false; clearTimeout(chatHideT);
   if (autoHide && !$("#chat").matches(":hover")) chatHideT = setTimeout(() => { if (!$("#chat").matches(":hover") && document.activeElement !== $("#voiceInput")) $("#chat").hidden = true; }, 12000);
 }
-function chatPush(m){ chatLog.push(m); chatLog = chatLog.slice(-30); renderChat(); showChat(false); return m; }
+function chatPush(m){ chatLog.push(m); chatLog = chatLog.slice(-60); renderChat(); showChat(false); return m; }
 
 async function viaAssist(text){
   try{
     const r = await ha.converse(text, cfg.lang.split("-")[0], convId);
     convId = r.conversation_id || convId;
     const speech = r.response?.speech?.plain?.speech;
-    if (r.response?.response_type === "error"){ const local = runLocalIntent(text); return local ? {reply:local, ok:true} : {reply:speech, ok:false}; }
+    if (r.response?.response_type === "error"){ const local = runLocalIntent(text); return local ? {reply:local, ok:true} : {reply:speech, ok:false, builtin:!assistAgent || /home_assistant$|^homeassistant$/.test(assistAgent)}; }
     return {reply:speech || "Done.", ok:true};
   }catch{ const local = runLocalIntent(text); return {reply:local, ok:!!local}; }
 }
-async function handleCommand(text, spoken){
+async function handleCommand(text, spoken, chat = currentView === "jarvis"){
   text = text.trim(); if (!text) return;
-  $("#voiceInput").value = "";
+  $("#voiceInput").value = ""; if (chat){ $("#jvInput").value = ""; jvResize(); }
   chatPush({who:"me", text});
   const ai = chatPush({who:"ai", thinking:true});
   let reply = null, src = "", meta = null, alreadySpoken = false;
-  const speakIt = spoken || cfg.speakAlways;
+  const speakIt = spoken || (chat ? cfg.chatSpeak : cfg.speakAlways);
   const t0 = performance.now();
   const useLlm = !!llmBase() && cfg.brain !== "assist_only";
   if (speakIt) stopSpeaking();
@@ -2621,29 +2695,45 @@ async function handleCommand(text, spoken){
       const end = done ? t.length : Math.max(t.lastIndexOf(". "), t.lastIndexOf("! "), t.lastIndexOf("? ")) + 1;
       if (end > spokenTo){ speak(t.slice(spokenTo, end), true); spokenTo = end; alreadySpoken = true; }
     };
-    try{ const r = await askLlm(text, onReply); reply = r.reply; src = "llama.cpp"; meta = [...r.done.map(x => "✓ " + x), ...r.skipped.map(x => "✗ skipped " + x)];
+    try{ const r = await askLlm(text, onReply, chat); reply = r.reply; src = "llama.cpp"; meta = [...r.done.map(x => "✓ " + x), ...r.skipped.map(x => "✗ skipped " + x)];
       if (!alreadySpoken && speakIt){ speak(reply, true); alreadySpoken = true; } }
     catch(err){ meta = ["llama.cpp: " + err.message, "Falling back to Home Assistant Assist."]; }
   }
   if (!reply && ha){
     const r = await viaAssist(text);
-    if (r.ok || !useLlm || cfg.brain !== "assist"){ reply = r.reply; src = ha instanceof DemoClient ? "Demo" : "Home Assistant"; }
+    if (r.ok || !useLlm || cfg.brain !== "assist"){ reply = r.reply; src = ha instanceof DemoClient ? "Demo" : "Home Assistant" + (assistAgentName && !r.builtin ? " · " + assistAgentName : "");
+      if (!r.ok && r.builtin) meta = [...(meta || []), "Home Assistant's built-in Assist only controls devices. For general questions, Jarvis needs llama.cpp reachable from this screen, or an AI conversation agent in your Assist pipeline."]; }
     else {
-      try{ const l = await askLlm(text); reply = l.reply; src = "llama.cpp"; meta = [...l.done.map(x => "✓ " + x), ...l.skipped.map(x => "✗ skipped " + x)]; if (!meta.length) meta = null; }
+      try{ const l = await askLlm(text, undefined, chat); reply = l.reply; src = "llama.cpp"; meta = [...l.done.map(x => "✓ " + x), ...l.skipped.map(x => "✗ skipped " + x)]; if (!meta.length) meta = null; }
       catch(err){ reply = r.reply; meta = ["llama.cpp: " + err.message]; src = "Home Assistant"; }
     }
   }
   reply = reply || "Sorry, I couldn't do that.";
   meta = [...(meta || []), `⏱ ${((performance.now() - t0) / 1000).toFixed(1)} s`];
-  Object.assign(ai, {thinking:false, text:reply, src, meta}); renderChat(); showChat(true);
+  Object.assign(ai, {thinking:false, text:reply, src, meta}); renderChat(); showChat(true); saveChat();
   if (speakIt && !alreadySpoken) speak(reply, true);
 }
 $("#voiceForm").addEventListener("submit", ev => { ev.preventDefault(); handleCommand($("#voiceInput").value, false); });
 $("#voiceInput").addEventListener("focus", () => { if (chatLog.length){ renderChat(); showChat(false); } });
 $("#chatClose").onclick = () => { $("#chat").hidden = true; };
-$("#chatClear").onclick = () => { chatLog = []; llmHistory = []; convId = null; renderChat(); };
+function clearChat(){ chatLog = []; llmHistory = []; convId = null; saveChat(); renderChat(); }
+$("#chatClear").onclick = clearChat;
+$("#jvNew").onclick = () => { stopSpeaking(); clearChat(); $("#jvInput").focus(); };
+function jvResize(){ const t = $("#jvInput"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 140) + "px"; $("#jvSend").disabled = !t.value.trim(); }
+$("#jvInput").addEventListener("input", jvResize);
+$("#jvInput").addEventListener("keydown", ev => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing){ ev.preventDefault(); $("#jvForm").requestSubmit(); } });
+$("#jvForm").addEventListener("submit", ev => { ev.preventDefault(); handleCommand($("#jvInput").value, false, true); });
+$("#jvLog").addEventListener("click", ev => { const b = ev.target.closest(".jv-sugg button"); if (b) handleCommand(b.textContent, false, true); });
+$("#jvMic").onclick = () => $("#micBtn").click();
+function updateJvSpeak(){ $("#jvSpeak").classList.toggle("on", !!cfg.chatSpeak); $("#jvSpeak").setAttribute("aria-pressed", String(!!cfg.chatSpeak)); $("#jvSpeak").textContent = cfg.chatSpeak ? "🔊 Speaking" : "🔇 Silent"; }
+$("#jvSpeak").onclick = () => { cfg.chatSpeak = !cfg.chatSpeak; store.set("cfg", cfg); if (!cfg.chatSpeak) stopSpeaking(); updateJvSpeak(); };
+updateJvSpeak();
 document.addEventListener("pointerdown", ev => { if (!$("#chat").hidden && !ev.target.closest("#voiceForm")) $("#chat").hidden = true; });
-function updateBrainLabel(){ $("#chatBrain").textContent = !llmBase() || cfg.brain === "assist_only" ? "Home Assistant Assist" : cfg.brain === "assist" ? "Assist, then llama.cpp" : "llama.cpp"; }
+function updateBrainLabel(){
+  document.querySelectorAll(".jv-name").forEach((el, i) => el.textContent = cfg.persona === "friendly" ? "Assistant" : i ? "J.A.R.V.I.S." : "Jarvis");
+  const agent = "Home Assistant" + (assistAgentName ? " · " + assistAgentName : " Assist");
+  $("#jvBrain").textContent = !llmBase() || cfg.brain === "assist_only" || llmBlockedReason() ? agent : cfg.brain === "assist" ? `${agent}, then llama.cpp` : "llama.cpp" + (llmModelName ? " · " + llmModelName : "");
+  $("#chatBrain").textContent = !llmBase() || cfg.brain === "assist_only" ? "Home Assistant Assist" : cfg.brain === "assist" ? "Assist, then llama.cpp" : "llama.cpp"; }
 updateBrainLabel();
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2653,13 +2743,13 @@ $("#micBtn").addEventListener("click", () => {
   if (!window.isSecureContext){ toast("The browser only allows the microphone on https:// or localhost. Type the command instead, or open the dashboard over https."); return; }
   if (listening){ rec?.stop(); return; }
   rec = new SR(); rec.lang = cfg.lang; rec.interimResults = true; rec.maxAlternatives = 1;
-  rec.onstart = () => { listening = true; $("#micBtn").classList.add("listening"); $("#voiceInput").placeholder = "Listening…"; };
+  rec.onstart = () => { listening = true; $("#micBtn").classList.add("listening"); $("#jvMic").classList.add("listening"); $("#voiceInput").placeholder = "Listening…"; };
   rec.onresult = ev => {
-    const r = ev.results[ev.results.length - 1]; $("#voiceInput").value = r[0].transcript;
+    const r = ev.results[ev.results.length - 1]; $("#voiceInput").value = r[0].transcript; if (currentView === "jarvis"){ $("#jvInput").value = r[0].transcript; jvResize(); }
     if (r.isFinal) handleCommand(r[0].transcript, true);
   };
   rec.onerror = ev => toast(ev.error === "not-allowed" ? "Microphone permission was denied." : "Voice error: " + ev.error);
-  rec.onend = () => { listening = false; $("#micBtn").classList.remove("listening"); $("#voiceInput").placeholder = 'Try "turn off the kitchen lights"'; };
+  rec.onend = () => { listening = false; $("#micBtn").classList.remove("listening"); $("#jvMic").classList.remove("listening"); $("#voiceInput").placeholder = 'Try "turn off the kitchen lights"'; };
   rec.start();
 });
 
@@ -2975,7 +3065,7 @@ function openSettings(){
   if (pinCfg && !isLocked()) return lockNow(openSettingsNow, true);
   openSettingsNow();
 }
-let lastLlmSecs = null, llmModelName = null;
+var lastLlmSecs = null, llmModelName = null;
 function renderDiag(){
   $("#verStamp").textContent = "version " + APP_VERSION;
   const plan = voicePlan();
@@ -3063,7 +3153,7 @@ document.addEventListener("keydown", ev => {
 })();
 
 if (pinCfg) lockNow();
-showView(["home","devices","cams","cal","photos","draw"].includes(store.get("view")) || (store.get("view") === "notes" && phoneMQ.matches) ? store.get("view") : "home");
+showView(["home","devices","cams","cal","photos","draw","jarvis"].includes(store.get("view")) || (store.get("view") === "notes" && phoneMQ.matches) ? store.get("view") : "home");
 start();
 if (!cfg.token && !cfg.demo) setTimeout(() => toast("Showing demo data. Open Settings to connect your Home Assistant.", 5000), 800);
 </script>
