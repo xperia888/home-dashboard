@@ -370,6 +370,17 @@ main{flex:1;min-height:0;position:relative}
 .ph-ctl{display:flex;gap:6px;transition:opacity .4s}
 .ph-ctl button{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:12px;height:40px;min-width:40px;padding:0 10px;backdrop-filter:blur(8px)}
 #view-photos.idle .ph-ctl{opacity:0}
+.ph-talk{position:absolute;right:18px;bottom:96px;z-index:3;height:54px;padding:0 18px 0 14px;border-radius:27px;border:1px solid rgba(255,255,255,.35);color:#fff;font-size:16px;font-weight:600;background:rgba(37,99,235,.75);box-shadow:0 4px 18px rgba(0,0,0,.35);backdrop-filter:blur(8px);transition:opacity .4s}
+.ph-talk.on{background:rgba(239,68,68,.85);animation:pulse 1.2s infinite}
+#view-photos.idle .ph-talk{opacity:.55}
+.ph-jv{position:absolute;left:16px;top:16px;z-index:4;width:min(440px,calc(100% - 32px));color:#fff;display:flex;flex-direction:column;gap:8px}
+.ph-jv .bub{background:rgba(15,18,22,.8);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:10px 14px;font-size:16px;line-height:1.35;max-height:40vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.ph-jv .bub small{display:block;font-size:11px;opacity:.7;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.ph-jv .bub.me{background:rgba(59,130,246,.85);align-self:flex-start}
+.ph-jv form{display:flex;gap:6px}
+.ph-jv input{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid rgba(255,255,255,.35);background:rgba(15,18,22,.85);color:#fff;padding:0 16px;font-size:16px}
+.ph-jv form button{height:44px;min-width:44px;border-radius:22px;border:0;font-weight:700}
+.ph-jv .go{background:#e8ebf0;color:#0f1216}.ph-jv .x{background:rgba(255,255,255,.2);color:#fff}
 .ph-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:20px}
 .src-list{display:flex;flex-direction:column;gap:12px}
 .src{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px}
@@ -586,6 +597,9 @@ main{flex:1;min-height:0;position:relative}
         <button class="btn primary" data-ph="sources">Add photos</button>
       </div>
       <div class="ph-wx" id="phWx" hidden></div>
+      <div class="ph-jv" id="phJv" hidden><div id="phJvLog" style="display:contents"></div>
+        <form id="phJvForm" autocomplete="off"><input id="phJvIn" placeholder="Ask Jarvis anything…" autocomplete="off"><button class="go" type="submit" aria-label="Send">➤</button><button class="x" type="button" id="phJvX" aria-label="Close">✕</button></form></div>
+      <button class="ph-talk" id="phTalk" type="button" aria-label="Talk to Jarvis">🎤 <span>Jarvis</span></button>
       <div class="ph-over">
         <div style="flex:1;min-width:0">
           <div class="ph-clocks">
@@ -837,7 +851,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.13-4";
+const APP_VERSION = "2026.12.13-5";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -2752,6 +2766,7 @@ const JV_SUGG = ["Which lights are on?", "Make the living room cozy", "Explain b
 function renderChat(){
   const html = chatLog.map(m => `<div class="msg ${m.who}">${m.who === "ai" && m.src ? `<span class="msrc">${esc(m.src)}</span>` : ""}${m.thinking ? `<span class="dots"><i></i><i></i><i></i></span>` : esc(m.text)}${m.meta ? `<div class="meta">${m.meta.map(x => esc(x)).join("<br>")}</div>` : ""}</div>`).join("");
   const pop = $("#chat .chat-log"); pop.innerHTML = html; pop.scrollTop = 1e6;
+  if (phTalkQ) phJvRender();
   if (currentView !== "jarvis") return;
   const jv = $("#jvLog"), nearEnd = jv.scrollHeight - jv.scrollTop - jv.clientHeight < 120;
   const name = cfg.persona === "friendly" ? "your home assistant" : "J.A.R.V.I.S.";
@@ -2760,7 +2775,7 @@ function renderChat(){
   $("#jvAv").classList.toggle("busy", chatLog.some(m => m.thinking));
 }
 function showChat(autoHide){
-  if (currentView === "jarvis") return;   // the Jarvis tab already shows the conversation
+  if (currentView === "jarvis" || currentView === "photos") return;   // the Jarvis tab already shows the conversation
   $("#chat").hidden = false; clearTimeout(chatHideT);
   if (autoHide && !$("#chat").matches(":hover")) chatHideT = setTimeout(() => { if (!$("#chat").matches(":hover") && document.activeElement !== $("#voiceInput")) $("#chat").hidden = true; }, 12000);
 }
@@ -2842,6 +2857,38 @@ function updateBrainLabel(){
 updateBrainLabel();
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+/* Jarvis on the photo frame: tap the button to talk (or type where there's no speech recognition).
+   The question and the streaming answer show over the photo, and the answer is spoken. */
+var phTalkQ = null, phJvT = null, phRec = null, phListening = false;
+function phJvRender(){
+  const ai = chatLog.at(-1);
+  $("#phJvLog").innerHTML = (phTalkQ ? `<div class="bub me">${esc(phTalkQ)}</div>` : "") +
+    (ai && ai.who === "ai" && phTalkQ ? `<div class="bub"><small>${esc(cfg.persona === "friendly" ? "Assistant" : "J.A.R.V.I.S.")}</small>${ai.thinking ? `<span class="dots"><i></i><i></i><i></i></span>` : esc(ai.text || "")}</div>` : "");
+}
+function phJvOpen(){ $("#phJv").hidden = false; clearTimeout(phJvT); }
+function phJvHideLater(ms){ clearTimeout(phJvT); phJvT = setTimeout(() => { if (document.activeElement !== $("#phJvIn")){ $("#phJv").hidden = true; phTalkQ = null; } }, ms); }
+async function phAsk(text){
+  text = text.trim(); if (!text) return;
+  $("#phJvIn").value = ""; $("#phJvIn").blur(); phTalkQ = text; phJvOpen();
+  await handleCommand(text, true, false);
+  phJvRender(); phJvOpen(); phJvHideLater(Math.min(60000, 12000 + (chatLog.at(-1)?.text || "").length * 90));
+}
+$("#phTalk").addEventListener("click", ev => {
+  ev.stopPropagation(); stopSpeaking();
+  if (SR && window.isSecureContext){
+    if (phListening){ phRec?.stop(); return; }
+    phRec = new SR(); phRec.lang = cfg.lang; phRec.interimResults = true;
+    phRec.onstart = () => { phListening = true; $("#phTalk").classList.add("on"); $("#phTalk span").textContent = "Listening…"; phTalkQ = "…"; phJvOpen(); $("#phJvLog").innerHTML = `<div class="bub me">…</div>`; };
+    phRec.onresult = e => { const r = e.results[e.results.length - 1]; $("#phJvLog").innerHTML = `<div class="bub me">${esc(r[0].transcript)}</div>`; if (r.isFinal) phAsk(r[0].transcript); };
+    phRec.onend = () => { phListening = false; $("#phTalk").classList.remove("on"); $("#phTalk span").textContent = "Jarvis"; if (phTalkQ === "…") phJvHideLater(5000); };
+    phRec.onerror = () => { phJvOpen(); $("#phJvIn").focus(); };
+    try{ phRec.start(); return; }catch{}
+  }
+  phTalkQ = null; phJvRender(); phJvOpen(); $("#phJvIn").focus();
+});
+$("#phJvForm").addEventListener("submit", ev => { ev.preventDefault(); phAsk($("#phJvIn").value); });
+$("#phJvX").addEventListener("click", ev => { ev.stopPropagation(); $("#phJv").hidden = true; phTalkQ = null; stopSpeaking(); });
+$("#phJv").addEventListener("click", ev => { ev.stopPropagation(); clearTimeout(phJvT); });
 let rec = null, listening = false;
 $("#micBtn").addEventListener("click", () => {
   if (!SR){ toast("Voice input isn't supported in this browser. Try Chrome, Edge or Safari, or type the command."); $("#voiceInput").focus(); return; }

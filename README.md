@@ -95,6 +95,12 @@ The **Jarvis** tab is a full chat. Type (Enter sends, Shift+Enter adds a line), 
 
 General questions need an AI brain. Jarvis uses your llama.cpp server when this screen can reach it. Otherwise it asks Home Assistant using the conversation agent of your preferred Assist pipeline, so if that pipeline uses an AI agent (for example a llama.cpp, Ollama or OpenAI conversation integration), general questions work there too, including over https. Home Assistant's built-in agent only controls devices, and the chat says so when that's all it has.
 
+### Ask Jarvis from the photo frame
+
+The slideshow (in both `index.html` and `lite.html`) has a **🎤 Jarvis** button. Tap it and speak; where the browser can't listen (older iPads, or a page opened over http), a text box opens instead, and the iPad keyboard's own dictation key works there. The question and answer show over the photo and the answer is read aloud. It's the same Jarvis as the chat, so it answers general questions and controls the house.
+
+The lite dashboard also has a **Jarvis** tab with the same chat. It uses the same llama.cpp and Home Assistant settings, and the same saved conversation, as the full dashboard.
+
 ### Jarvis voice
 
 In **Settings → Assistant voice**, **Jarvis** (the default) uses the best British male voice the device has, slightly lower and faster, and the llama.cpp assistant talks like J.A.R.V.I.S. and calls you "sir" (switch to **Friendly** under personality). Press **Preview** to hear it, and adjust pitch and speed.

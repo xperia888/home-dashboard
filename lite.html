@@ -100,7 +100,44 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 .ph-ctl button{display:inline-block;margin-left:6px;height:42px;min-width:44px;padding:0 10px;border-radius:12px;color:#fff;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);font-size:15px}
 .ph-ctl svg{width:20px;height:20px;vertical-align:middle;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #view-photos.idle .ph-ctl{opacity:0}
+.ph-talk{position:absolute;right:14px;bottom:96px;z-index:3;height:56px;padding:0 18px 0 14px;border-radius:28px;border:1px solid rgba(255,255,255,.35);color:#fff;font-size:16px;font-weight:600;background:rgba(37,99,235,.75);box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.ph-talk i{font-style:normal;font-size:22px;vertical-align:middle;margin-right:6px}
+.ph-talk.on{background:rgba(239,68,68,.85)}
+#view-photos.idle .ph-talk{opacity:.55}
+.ph-jv{position:absolute;left:14px;top:14px;z-index:4;width:420px;max-width:62%;display:none;color:#fff}
+.ph-jv .bub{background:rgba(15,18,22,.82);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:10px 14px;margin-bottom:8px;font-size:16px;line-height:1.35;max-height:260px;overflow-y:auto;-webkit-overflow-scrolling:touch;word-wrap:break-word}
+.ph-jv .bub small{display:block;font-size:11px;opacity:.7;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.ph-jv .bub.me{background:rgba(59,130,246,.85)}
+.ph-jv form{margin:0;position:relative}
+.ph-jv input{width:100%;height:46px;border-radius:23px;border:1px solid rgba(255,255,255,.35);background:rgba(15,18,22,.85);color:#fff;padding:0 84px 0 16px;font-size:16px;-webkit-appearance:none}
+.ph-jv form button{position:absolute;top:4px;height:38px;border-radius:19px;border:0;padding:0 12px;font-weight:700}
+.ph-jv .go{right:46px;background:#e8ebf0;color:#0f1216}.ph-jv .x{right:4px;background:rgba(255,255,255,.2);color:#fff}
+@media (max-width:600px){.ph-jv{max-width:none;right:14px;width:auto}}
 .ph-msg{position:absolute;top:40%;left:0;right:0;text-align:center;color:#fff;padding:0 20px}
+/* jarvis */
+#view-jarvis{overflow:hidden;background:#171b21;border:1px solid #2a303a;border-radius:14px}
+.jv-head{position:absolute;top:0;left:0;right:0;height:54px;padding:8px 12px;border-bottom:1px solid #2a303a;overflow:hidden}
+.jv-head .jv-av{float:left;margin-right:10px}
+.jv-head .t{float:left;line-height:1.2;padding-top:2px}.jv-head .t b{display:block;font-size:15px;letter-spacing:.04em}.jv-head .t small{color:#8b94a3;font-size:12px}
+.jv-head .r{float:right;padding-top:3px}
+.jv-av{width:36px;height:36px;border-radius:50%;text-align:center;line-height:36px;font-weight:700;color:#fff;background:#2563eb;background:-webkit-radial-gradient(35% 30%,circle,#7dd3fc,#2563eb 60%,#1e3a8a);background:radial-gradient(circle at 35% 30%,#7dd3fc,#2563eb 60%,#1e3a8a)}
+.jbtn{display:inline-block;vertical-align:middle;margin-left:6px;height:34px;padding:0 12px;border-radius:10px;border:1px solid #2a303a;background:#1e232b;font-size:13px}
+.jbtn.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
+#jvLog{position:absolute;top:54px;left:0;right:0;bottom:58px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px}
+.msg{overflow:hidden;margin-bottom:8px}
+.msg>div{display:inline-block;max-width:86%;padding:8px 12px;border-radius:14px;font-size:15px;line-height:1.35;word-wrap:break-word}
+.msg.me{text-align:right}.msg.me>div{background:#3b82f6;color:#fff;text-align:left;border-bottom-right-radius:4px}
+.msg.ai>div{background:#1e232b;border-bottom-left-radius:4px}
+.msg small{display:block;color:#8b94a3;font-size:11px}.msg .src{text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}.msg .meta{margin-top:4px}
+.dots{color:#8b94a3;letter-spacing:2px}
+.jv-empty{text-align:center;color:#8b94a3;padding:40px 12px 0}.jv-empty .jv-av{width:60px;height:60px;line-height:60px;font-size:22px;margin:0 auto 12px}.jv-empty b{display:block;color:#e8ebf0;margin-bottom:4px}
+.jv-sg{display:inline-block;margin:10px 4px 0;border:1px solid #2a303a;background:#1e232b;border-radius:999px;padding:7px 12px;font-size:13px}
+#jvForm{position:absolute;left:0;right:0;bottom:0;height:58px;padding:9px 10px;border-top:1px solid #2a303a;margin:0}
+#jvForm .in{position:absolute;left:10px;top:9px;bottom:9px;right:104px}
+#jvInput{width:100%;height:40px;border-radius:20px;border:1px solid #2a303a;background:#1e232b;color:#e8ebf0;padding:0 14px;font-size:16px;-webkit-appearance:none}
+#jvForm .bt{position:absolute;right:8px;top:9px}
+#jvForm .jbtn{height:40px;min-width:44px;margin-left:4px;border-radius:20px}
+#jvSend{background:#e8ebf0;color:#0f1216;font-weight:700}#jvSend:disabled{opacity:.35}
 /* settings */
 #settings{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);z-index:60;display:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #settings .box{max-width:520px;margin:40px auto;background:#171b21;border:1px solid #2a303a;border-radius:16px;padding:16px}
@@ -126,6 +163,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
       <button data-v="devices">Devices</button>
       <button data-v="cams">Cameras</button>
       <button data-v="photos">Photos</button>
+      <button data-v="jarvis">Jarvis</button>
     </nav>
   </header>
   <main>
@@ -149,6 +187,9 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
       <img class="slide" id="slideB" alt="">
       <div class="ph-wx" id="phWx"></div>
       <div class="ph-msg" id="phMsg">Loading photos…</div>
+      <div class="ph-jv" id="phJv"><div id="phJvLog"></div>
+        <form id="phJvForm" autocomplete="off"><input id="phJvIn" placeholder="Ask Jarvis anything…" autocomplete="off"><button class="go" type="submit">➤</button><button class="x" type="button" id="phJvX" aria-label="Close">✕</button></form></div>
+      <button class="ph-talk" id="phTalk" type="button" aria-label="Talk to Jarvis"><i>🎤</i><span>Jarvis</span></button>
       <div class="ph-over">
         <div class="ph-time"><b id="phClock"></b><span id="phDate"></span></div>
         <div class="ph-tz"><small>Taipei</small><b id="phTzTime"></b><span id="phTzDate"></span></div>
@@ -156,6 +197,13 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
           <button data-ph="prev" aria-label="Previous photo">◀</button><button data-ph="play" id="phPlay" aria-label="Pause">❚❚</button><button data-ph="next" aria-label="Next photo">▶</button><button data-ph="full" id="phFull" aria-label="Full screen"></button>
         </div>
       </div>
+    </section>
+    <section class="view" id="view-jarvis">
+      <div class="jv-head"><div class="jv-av">J</div><div class="t"><b id="jvTitle">J.A.R.V.I.S.</b><small id="jvBrain"></small></div>
+        <div class="r"><button class="jbtn" id="jvSpeak">🔇 Silent</button><button class="jbtn" id="jvNew">New chat</button></div></div>
+      <div id="jvLog"></div>
+      <form id="jvForm" autocomplete="off"><div class="in"><input id="jvInput" placeholder="Message Jarvis…" aria-label="Message Jarvis" autocomplete="off"></div>
+        <div class="bt"><button type="button" class="jbtn mic" id="jvMic" aria-label="Speak">🎤</button><button type="submit" class="jbtn" id="jvSend" aria-label="Send" disabled>➤</button></div></form>
     </section>
   </main>
 </div>
@@ -174,7 +222,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.13-3";
+var APP_VERSION = "2026.12.13-5";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -335,7 +383,7 @@ function start(){
     send({type:"subscribe_events", event_type:"state_changed"});
     return send({type:"frontend/get_system_data", key:"hd_shared"}).then(function(r){ applyShared(r && r.value); }, function(){});
   }).then(function(){
-    renderAll(); loadWeather(); loadToday();
+    renderAll(); loadWeather(); loadToday(); loadAssistAgent();
     if (current === "photos") startPhotos();
   }).then(null, function(err){
     if (err && (err.message === "redirect" || err.message === "no token")) return;
@@ -657,6 +705,238 @@ document.addEventListener("fullscreenchange", fsButton);
 document.addEventListener("webkitfullscreenchange", fsButton);
 fsButton();
 
+/* ---------- Jarvis chat (llama.cpp, or Home Assistant's Assist agent) ----------
+   Same brain and settings as index.html: cfg.llmUrl / cfg.brain / cfg.persona, and the same saved conversation.
+   No streaming here (old Safari can't read a stream), so the whole reply arrives at once. */
+var LLM_SERVICES = {
+  light:["turn_on","turn_off","toggle"], "switch":["turn_on","turn_off","toggle"], fan:["turn_on","turn_off","toggle","set_percentage"],
+  input_boolean:["turn_on","turn_off","toggle"], climate:["turn_on","turn_off","set_temperature","set_hvac_mode","set_fan_mode"],
+  cover:["open_cover","close_cover","stop_cover","set_cover_position"], lock:["lock"],
+  media_player:["turn_on","turn_off","media_play","media_pause","media_play_pause","media_next_track","media_previous_track","volume_set","volume_mute"],
+  scene:["turn_on"], script:["turn_on"], vacuum:["start","pause","return_to_base"], button:["press"], input_button:["press"],
+  automation:["turn_on","turn_off","trigger"], humidifier:["turn_on","turn_off","set_humidity"], siren:["turn_on","turn_off"]
+};
+function svcList(){ var a = []; each(LLM_SERVICES, function(d, v){ a.push(d + ": " + v.join(",")); }); return a.join("; "); }
+var PERSONAS = {
+  jarvis:'You are J.A.R.V.I.S., the calm, quietly witty British AI butler who runs this home. Address the user as "sir". Be brief and polished.',
+  friendly:"You are the friendly voice assistant of this home. Be brief and warm."
+};
+var LLM_RULES = 'Answer with JSON only: {"reply": "<your answer>", "actions": [{"service": "<domain>.<service>", "entity_id": "<id from the device list>", "data": {}}]}\n' +
+  'Use actions only to control devices, otherwise "actions": []. Only use ids from the device list.\n' +
+  "Services: " + svcList() + ".\n" +
+  'Data: light.turn_on {"brightness_pct":40}; climate.set_temperature {"temperature":24}; climate.set_hvac_mode {"hvac_mode":"cool"}; climate.set_fan_mode {"fan_mode":"low"}; cover.set_cover_position {"position":50}; media_player.volume_set {"volume_level":0.3}.\n' +
+  "Never unlock doors or disarm alarms.\n" +
+  "You are also a full general assistant: answer ANY question (facts, science, history, maths, cooking, advice, translations, definitions, ideas, chit-chat) helpfully and accurately from your own knowledge, never say you can only control devices. If you are unsure, say so. Spoken replies: 1 to 3 natural sentences, no lists or markdown.\n" +
+  'When a message starts with [chat], the user is chatting by text: "reply" may be longer and conversational (up to about 150 words, plain text, line breaks allowed), remember the conversation, and ask a follow-up question when it helps.';
+var SENSOR_CLASSES = ["temperature","humidity","power"], BIN_CLASSES = ["door","window","opening","motion","garage_door"];
+function homeContext(){
+  var lines = [];
+  each(states, function(id, e){
+    if (lines.length >= 160) return;
+    var d = domainOf(id), a = e.attributes || {};
+    if (hidden[id] || e.state === "unavailable") return;
+    var sensor = (d === "sensor" && inList(SENSOR_CLASSES, a.device_class)) || (d === "binary_sensor" && inList(BIN_CLASSES, a.device_class)) || d === "weather";
+    if (!LLM_SERVICES[d] && !sensor) return;
+    var extra = "";
+    if (d === "climate") extra = " (target " + a.temperature + "°, now " + a.current_temperature + "°, modes " + (a.hvac_modes || []).join("/") + ")";
+    else if (d === "light" && e.state === "on" && a.brightness != null) extra = " " + Math.round(a.brightness / 2.55) + "%";
+    else if (d === "sensor" && a.unit_of_measurement) extra = " " + a.unit_of_measurement;
+    else if (d === "weather") extra = " " + a.temperature + (a.temperature_unit || "°");
+    lines.push(id + " | " + nameOf(e) + " | " + e.state + extra + (areaOf[id] ? " | " + areaOf[id] : ""));
+  });
+  return lines.join("\n");
+}
+function llmBase(){ return String(cfg.llmUrl || "").replace(/^\s+|\s+$/g, "").replace(/\/+$/, "").replace(/\/v1$/, ""); }
+function llmBlocked(){ return location.protocol === "https:" && /^http:/i.test(llmBase()); }
+function useLlm(){ return !!llmBase() && cfg.brain !== "assist_only" && !llmBlocked(); }
+var chatSaved = store("chat", null) || {};
+var chatLog = [], llmHistory = chatSaved.hist || [], convId = null, assistAgent = null, assistAgentName = null, jvBusy = false;
+(function(){ var l = chatSaved.log || []; for (var i = 0; i < l.length; i++) if (!l[i].thinking) chatLog.push(l[i]); })();
+function saveChat(){
+  var keep = []; for (var i = 0; i < chatLog.length; i++) if (!chatLog[i].thinking) keep.push(chatLog[i]);
+  save("chat", {log:keep.slice(-60), hist:llmHistory.slice(-24)});
+}
+function brainLabel(){
+  var agent = "Home Assistant" + (assistAgentName ? " · " + assistAgentName : " Assist");
+  if (!useLlm()) return agent + (llmBlocked() ? " (llama.cpp blocked on https)" : "");
+  return cfg.brain === "assist" ? agent + ", then llama.cpp" : "llama.cpp";
+}
+function jvName(){ return cfg.persona === "friendly" ? "Assistant" : "J.A.R.V.I.S."; }
+var JV_SUGG = ["Which lights are on?", "Explain black holes simply", "Quick dinner idea with chicken", "Tell me a joke"];
+function renderChat(){
+  $("#jvBrain").textContent = brainLabel(); $("#jvTitle").textContent = jvName();
+  var log = $("#jvLog"), html = "";
+  if (!chatLog.length){
+    html = '<div class="jv-empty"><div class="jv-av">J</div><b>' + (cfg.persona === "friendly" ? "Hi! What can I do for you?" : "Good day, sir. How may I help?") + "</b><div>Ask anything, or ask it to control the house.</div><div>";
+    for (var s = 0; s < JV_SUGG.length; s++) html += '<button class="jv-sg">' + esc(JV_SUGG[s]) + "</button>";
+    html += "</div></div>";
+  }
+  for (var i = 0; i < chatLog.length; i++){
+    var m = chatLog[i];
+    html += '<div class="msg ' + m.who + '"><div>' + (m.who === "ai" && m.src ? '<small class="src">' + esc(m.src) + "</small>" : "") +
+      (m.thinking ? '<span class="dots">● ● ●</span>' : esc(m.text).replace(/\n/g, "<br>")) +
+      (m.meta && m.meta.length ? '<small class="meta">' + esc(m.meta.join("\n")).replace(/\n/g, "<br>") + "</small>" : "") + "</div></div>";
+  }
+  log.innerHTML = html; log.scrollTop = 1e6;
+}
+function loadAssistAgent(){
+  send({type:"assist_pipeline/pipeline/list"}).then(function(r){
+    var list = (r && r.pipelines) || [], p = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === r.preferred_pipeline) p = list[i];
+    p = p || list[0];
+    assistAgent = (p && p.conversation_engine) || null;
+    assistAgentName = builtinAgent() ? null : assistAgent && states[assistAgent] ? nameOf(states[assistAgent]) : assistAgent;
+    if (current === "jarvis") renderChat();
+  }, function(){});
+}
+function builtinAgent(){ return !assistAgent || /^(homeassistant|conversation\.home_assistant)$/.test(assistAgent); }
+function viaAssist(text){
+  var msg = {type:"conversation/process", text:text, language:String(cfg.lang || "en").split("-")[0]};
+  if (convId) msg.conversation_id = convId;
+  if (!builtinAgent()) msg.agent_id = assistAgent;
+  return send(msg).then(function(r){
+    convId = r.conversation_id || convId;
+    var resp = r.response || {}, speech = resp.speech && resp.speech.plain && resp.speech.plain.speech;
+    return {reply:speech || "Done.", ok:resp.response_type !== "error"};
+  }, function(err){ return {reply:"Home Assistant couldn't answer: " + err.message, ok:false}; });
+}
+function llmPost(body){
+  var h = {"Content-Type":"application/json"}; if (cfg.llmKey) h.Authorization = "Bearer " + cfg.llmKey;
+  return xhr("POST", llmBase() + "/v1/chat/completions", {headers:h, body:JSON.stringify(body), timeout:120000});
+}
+function askLlm(text){
+  var now = new Date();
+  var sys = (PERSONAS[cfg.persona] || PERSONAS.jarvis) + " /no_think\n" + LLM_RULES + "\nDevices (id | name | state | room):\n" + homeContext();
+  var msgs = [{role:"system", content:sys}].concat(llmHistory.slice(-20), [{role:"user", content:"(" + DAYS[now.getDay()].slice(0, 3) + " " + hm(now) + ") [chat] " + text}]);
+  var body = {model:cfg.llmModel || "local", messages:msgs, temperature:.2, max_tokens:700, cache_prompt:true, chat_template_kwargs:{enable_thinking:false}, response_format:{type:"json_object"}};
+  return llmPost(body).then(null, function(err){
+    // Older llama-server builds reject some options; retry with the basics.
+    if (err.status === 400 || err.status === 500) return llmPost({model:cfg.llmModel || "local", messages:msgs, temperature:.2, max_tokens:700});
+    throw err;
+  }).then(function(txt){
+    var j = JSON.parse(txt), raw = String((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "");
+    raw = raw.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^\s+|\s+$/g, "");
+    var parsed = null;
+    try{ parsed = JSON.parse(raw); }catch(e){ var m = raw.match(/\{[\s\S]*\}/); if (m) try{ parsed = JSON.parse(m[0]); }catch(e2){} }
+    if (!parsed || typeof parsed !== "object") parsed = {reply:raw || "Sorry, I didn't get an answer.", actions:[]};
+    llmHistory.push({role:"user", content:text}, {role:"assistant", content:JSON.stringify(parsed)}); llmHistory = llmHistory.slice(-24);
+    var acts = parsed.actions instanceof Array ? parsed.actions : [], done = [], skipped = [], jobs = [];
+    for (var i = 0; i < acts.length; i++){
+      var a = acts[i] || {}, parts = String(a.service || "").split("."), ids = [].concat(a.entity_id || []);
+      for (var k = 0; k < ids.length; k++) (function(id, dom, svc, data){
+        var d = dom === "homeassistant" ? domainOf(id) : dom;
+        if (!states[id] || domainOf(id) !== d || !LLM_SERVICES[d] || !inList(LLM_SERVICES[d], svc)){ skipped.push(a.service + " " + id); return; }
+        jobs.push(send({type:"call_service", domain:d, service:svc, service_data:data && typeof data === "object" && !(data instanceof Array) ? data : {}, target:{entity_id:id}})
+          .then(function(){ done.push(svc.replace(/_/g, " ") + ": " + nameOf(states[id])); }, function(err){ skipped.push(a.service + " " + id + " (" + err.message + ")"); }));
+      })(ids[k], parts[0], parts[1], a.data);
+    }
+    return Promise.all(jobs).then(function(){
+      var meta = []; for (var x = 0; x < done.length; x++) meta.push("✓ " + done[x]); for (x = 0; x < skipped.length; x++) meta.push("✗ skipped " + skipped[x]);
+      return {reply:String(parsed.reply || (done.length ? "Done." : "")), meta:meta};
+    });
+  }, function(err){
+    if (err.message === "Network error") throw new Error("Couldn't reach llama.cpp at " + llmBase());
+    if (err.message === "Timed out") throw new Error("llama.cpp took too long to answer");
+    throw err;
+  });
+}
+/* speech: only where the browser has it */
+var speakForce = false, synth = window.speechSynthesis || null, Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+function speak(text){
+  if (!synth || !(cfg.chatSpeak || speakForce) || !window.SpeechSynthesisUtterance) return;
+  try{
+    synth.cancel(); var u = new SpeechSynthesisUtterance(text), vs = synth.getVoices ? synth.getVoices() : [], pick = null;
+    for (var i = 0; i < vs.length && cfg.persona !== "friendly"; i++) if (/en[-_]GB/i.test(vs[i].lang) && /daniel|arthur|male|george|oliver/i.test(vs[i].name)){ pick = vs[i]; break; }
+    for (i = 0; !pick && i < vs.length && cfg.persona !== "friendly"; i++) if (/en[-_]GB/i.test(vs[i].lang)) pick = vs[i];
+    if (pick){ u.voice = pick; u.lang = pick.lang; }
+    u.pitch = cfg.voicePitch || .9; u.rate = cfg.voiceRate || 1; synth.speak(u);
+  }catch(e){}
+}
+function ask(text, cb){
+  text = String(text || "").replace(/^\s+|\s+$/g, ""); if (!text || jvBusy) return;
+  if (!connected){ toast("Not connected to Home Assistant yet."); return; }
+  jvBusy = true; if (!cb){ $("#jvInput").value = ""; } $("#jvSend").disabled = true;
+  chatLog.push({who:"me", text:text}); var ai = {who:"ai", thinking:true}; chatLog.push(ai); chatLog = chatLog.slice(-60); renderChat();
+  var t0 = Date.now(), meta = [];
+  var finish = function(r, src){
+    ai.thinking = false; ai.text = (r && r.reply) || "Sorry, I couldn't do that."; ai.src = src;
+    ai.meta = meta.concat((r && r.meta) || [], ["⏱ " + ((Date.now() - t0) / 1000).toFixed(1) + " s"]);
+    jvBusy = false; $("#jvSend").disabled = false; renderChat(); saveChat(); speak(ai.text); if (cb) cb(ai);
+  };
+  var assistThen = function(){
+    return viaAssist(text).then(function(r){
+      if (!r.ok && builtinAgent()) meta.push("Home Assistant's built-in Assist only controls devices. For general questions, Jarvis needs llama.cpp reachable from this screen, or an AI conversation agent in your Assist pipeline.");
+      finish(r, "Home Assistant" + (assistAgentName && !builtinAgent() ? " · " + assistAgentName : ""));
+    });
+  };
+  if (useLlm() && cfg.brain !== "assist"){
+    askLlm(text).then(function(r){ finish(r, "llama.cpp"); }, function(err){ meta.push("llama.cpp: " + err.message, "Asked Home Assistant instead."); assistThen(); });
+  } else if (useLlm()){
+    viaAssist(text).then(function(r){
+      if (r.ok) return finish(r, "Home Assistant");
+      return askLlm(text).then(function(l){ finish(l, "llama.cpp"); }, function(err){ meta.push("llama.cpp: " + err.message); finish(r, "Home Assistant"); });
+    });
+  } else assistThen();
+}
+$("#jvForm").addEventListener("submit", function(ev){ ev.preventDefault(); ask($("#jvInput").value); });
+$("#jvInput").addEventListener("input", function(){ $("#jvSend").disabled = !$("#jvInput").value.replace(/\s/g, ""); });
+$("#jvLog").addEventListener("click", function(ev){ var t = ev.target; if (t && t.className === "jv-sg") ask(t.textContent); });
+$("#jvNew").addEventListener("click", function(){ chatLog = []; llmHistory = []; convId = null; saveChat(); if (synth) try{ synth.cancel(); }catch(e){} renderChat(); });
+function speakBtn(){ var b = $("#jvSpeak"); b.style.display = synth ? "" : "none"; b.textContent = cfg.chatSpeak ? "🔊 Speaking" : "🔇 Silent"; b.className = "jbtn" + (cfg.chatSpeak ? " on" : ""); }
+$("#jvSpeak").addEventListener("click", function(){
+  var all = store("cfg", {}) || {}; cfg.chatSpeak = all.chatSpeak = !cfg.chatSpeak; save("cfg", all); speakBtn();
+  if (cfg.chatSpeak) speak(cfg.persona === "friendly" ? "Okay, I'll read replies aloud." : "Very good, sir."); else if (synth) try{ synth.cancel(); }catch(e){}
+});
+speakBtn();
+var listening = false, rec = null;
+if (!Rec || !window.isSecureContext) $("#jvMic").style.display = "none";
+$("#jvMic").addEventListener("click", function(){
+  if (listening){ try{ rec.stop(); }catch(e){} return; }
+  rec = new Rec(); rec.lang = cfg.lang || "en-US"; rec.interimResults = true;
+  rec.onstart = function(){ listening = true; $("#jvMic").className = "jbtn mic on"; $("#jvInput").placeholder = "Listening…"; };
+  rec.onresult = function(ev){ var r = ev.results[ev.results.length - 1]; $("#jvInput").value = r[0].transcript; if (r.isFinal) ask(r[0].transcript); };
+  rec.onend = function(){ listening = false; $("#jvMic").className = "jbtn mic"; $("#jvInput").placeholder = "Message Jarvis…"; };
+  rec.onerror = function(){ toast("The microphone didn't work here. Type instead."); };
+  try{ rec.start(); }catch(e){}
+});
+
+/* Jarvis on the photo frame: one tap to talk (or type, where the browser has no speech recognition; the iPad
+   keyboard's own dictation key works there too). The answer shows over the photo and is read aloud. */
+var phJvT = null;
+function phJvShow(){ $("#phJv").style.display = "block"; clearTimeout(phJvT); clearTimeout(idleT); }
+function phJvHideLater(ms){ clearTimeout(phJvT); phJvT = setTimeout(function(){ if (document.activeElement !== $("#phJvIn")) $("#phJv").style.display = "none"; }, ms || 25000); }
+function phJvRender(q, a){
+  $("#phJvLog").innerHTML = (q ? '<div class="bub me">' + esc(q) + "</div>" : "") +
+    (a ? '<div class="bub"><small>' + esc(jvName()) + "</small>" + (a.thinking ? "● ● ●" : esc(a.text).replace(/\n/g, "<br>")) + "</div>" : "");
+}
+function phAsk(text){
+  text = String(text || "").replace(/^\s+|\s+$/g, ""); if (!text) return;
+  $("#phJvIn").value = ""; try{ $("#phJvIn").blur(); }catch(e){}
+  phJvShow(); phJvRender(text, {thinking:true});
+  speakForce = !!synth;
+  ask(text, function(ai){ speakForce = false; phJvRender(text, ai); phJvShow(); phJvHideLater(Math.min(60000, 12000 + ai.text.length * 90)); });
+}
+var phRec = null, phListening = false;
+$("#phTalk").addEventListener("click", function(ev){
+  ev.stopPropagation(); wake();
+  if (jvBusy) return;
+  if (synth) try{ synth.cancel(); }catch(e){}
+  if (Rec && window.isSecureContext){
+    if (phListening){ try{ phRec.stop(); }catch(e){} return; }
+    phRec = new Rec(); phRec.lang = cfg.lang || "en-US"; phRec.interimResults = true;
+    phRec.onstart = function(){ phListening = true; $("#phTalk").className = "ph-talk on"; $("#phTalk").lastChild.textContent = "Listening…"; phJvShow(); phJvRender("…", null); };
+    phRec.onresult = function(e){ var r = e.results[e.results.length - 1]; phJvRender(r[0].transcript, null); if (r.isFinal) phAsk(r[0].transcript); };
+    phRec.onend = function(){ phListening = false; $("#phTalk").className = "ph-talk"; $("#phTalk").lastChild.textContent = "Jarvis"; if (!jvBusy) phJvHideLater(6000); };
+    phRec.onerror = function(){ phJvShow(); $("#phJvIn").focus(); };
+    try{ phRec.start(); return; }catch(e){}
+  }
+  phJvShow(); phJvRender("", null); $("#phJvIn").focus();
+});
+$("#phJvForm").addEventListener("submit", function(ev){ ev.preventDefault(); phAsk($("#phJvIn").value); });
+$("#phJvX").addEventListener("click", function(ev){ ev.stopPropagation(); $("#phJv").style.display = "none"; if (synth) try{ synth.cancel(); }catch(e){} });
+$("#phJv").addEventListener("click", function(ev){ ev.stopPropagation(); phJvShow(); });
+$("#phJv").addEventListener("touchstart", function(ev){ ev.stopPropagation(); });
+
 /* ---------- tabs, clock, settings ---------- */
 var current = "home";
 function show(v){
@@ -666,6 +946,7 @@ function show(v){
   $$(".view").forEach(function(s){ s.className = s.className.replace(/\s*\bon\b/g, "") + (s.id === "view-" + v ? " on" : ""); });
   if (v === "cams") renderCams();
   if (v === "photos") startPhotos(); else { clearTimeout(photoTimer); pseudoOff(); }
+  if (v === "jarvis") renderChat();
   save("liteView", v);
 }
 $("#tabs").addEventListener("click", function(ev){ var v = ev.target.getAttribute("data-v"); if (v) show(v); });
