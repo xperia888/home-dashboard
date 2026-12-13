@@ -241,8 +241,10 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
   <label for="mMode">Show</label><select id="mMode"><option value="live">Short live video</option><option value="snap">Snapshot, refreshed every 2 seconds</option></select>
   <label for="mSecs">Hide after (seconds)</label><input id="mSecs" type="number" min="5" max="120">
   <label for="mMap">Motion sensors (optional)</label><textarea id="mMap" autocapitalize="off" autocorrect="off" placeholder="binary_sensor.frontcam1_person = camera.frontcam1"></textarea>
-  <small>Leave empty to find them by name. One per line: detection sensor = camera.</small>
+  <small>Leave empty to find them by name. One per line: sensor = camera (or several cameras, e.g. binary_sensor.front_door = camera.frontcam1 camera.frontcam2).</small>
+  <label class="ck"><input type="checkbox" id="mDoor"> Also show both cameras when the front door opens</label>
   <small id="mFound"></small>
+  <small id="mSeen" style="word-wrap:break-word"></small>
   <button class="btn" id="mTest" type="button">Test popup</button>
   <hr>
   <label>Jarvis voice</label><button class="btn" id="sVoice" type="button" style="margin-top:0">🔊 Test voice</button> <small id="sVoiceInfo"></small>
@@ -254,7 +256,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.13-9";
+var APP_VERSION = "2026.12.13-10";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -625,7 +627,8 @@ if (motionCfg.on == null) motionCfg.on = true;
 if (!motionCfg.mode) motionCfg.mode = "live";
 if (!motionCfg.secs) motionCfg.secs = 15;
 if (!motionCfg.trigger) motionCfg.trigger = "person";
-if (motionCfg.ding == null) motionCfg.ding = true;   // "person" = only when a person/human is detected, "motion" = any motion
+if (motionCfg.ding == null) motionCfg.ding = true;
+if (motionCfg.door == null) motionCfg.door = true;     // also pop up both cameras when the front door opens   // "person" = only when a person/human is detected, "motion" = any motion
 var mpActive = {}, mpHideT = null, mpSnapT = null;
 function squash(s){ return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
 function camKey(e){
@@ -644,19 +647,28 @@ function findCamera(key){
   });
   return best;
 }
-/* Returns {sensor_id: camera_id}. Manual lines in settings win; otherwise match by name. */
+function frontCams(){ var l = []; for (var i = 0; i < MOTION_CAMS.length; i++){ var c = findCamera(MOTION_CAMS[i]); if (c) l.push(c); } return l; }
+function isFrontDoor(id, e){
+  var dc = (e.attributes && e.attributes.device_class) || "", sid = squash(id + " " + nameOf(e));
+  return domainOf(id) === "binary_sensor" && /frontdoor/.test(sid) && !/lock|battery|tamper|signal|motion|person|bell/.test(sid) &&
+    (dc === "door" || dc === "opening" || dc === "" || /contact|open|door$/.test(sid));
+}
+/* Returns {sensor_id: {cams:[camera ids], why:"Person"|"Motion"|"Front door"}}.
+   Manual lines in settings win; otherwise sensors are matched by name. */
 function motionMap(){
-  var map = {}, lines = String(motionCfg.map || "").split(/[\n,;]+/), any = false;
+  var map = {}, lines = String(motionCfg.map || "").split(/[\n;]+/), any = false;
   for (var i = 0; i < lines.length; i++){
-    var m = lines[i].match(/^\s*([a-z_]+\.[a-z0-9_]+)\s*(?:=|:|->)?\s*([a-z_]+\.[a-z0-9_]+)?\s*$/i);
+    var m = lines[i].match(/^\s*((?:binary_sensor|sensor|input_boolean|event)\.[a-z0-9_]+)(.*)$/i);
     if (!m) continue;
-    var cam = m[2] || null;
-    if (!cam && states[m[1]]){ var k = camKey(states[m[1]]); cam = k && findCamera(k); }
-    if (cam){ map[m[1]] = cam; any = true; }
+    var cams = m[2].match(/camera\.[a-z0-9_]+/gi) || [], e = states[m[1]];
+    if (!cams.length && e){ var k = camKey(e); cams = k ? [findCamera(k)] : isFrontDoor(m[1], e) ? frontCams() : []; }
+    cams = cams.filter(function(c){ return !!c; });
+    if (cams.length){ map[m[1]] = {cams:cams, why:e && isFrontDoor(m[1], e) ? "Front door" : motionCfg.trigger === "motion" ? "Motion" : "Person"}; any = true; }
   }
   if (any) return map;
   each(states, function(id, e){
     var dom = domainOf(id); if (dom !== "binary_sensor" && dom !== "sensor") return;
+    if (motionCfg.door && isFrontDoor(id, e)){ var fc = frontCams(); if (fc.length) map[id] = {cams:fc, why:"Front door"}; return; }
     var key = camKey(e); if (!key) return;
     var dc = (e.attributes && e.attributes.device_class) || "", sid = squash(id + " " + nameOf(e));
     var person = /person|people|human|pedestrian/.test(sid);
@@ -665,16 +677,24 @@ function motionMap(){
     var ok = dom === "sensor" ? person && /count|detected/.test(sid)
       : motionCfg.trigger === "motion" ? (person || dc === "motion" || dc === "occupancy" || /motion/.test(sid))
       : person;
-    if (ok){ var cam = findCamera(key); if (cam) map[id] = cam; }
+    if (ok){ var cam = findCamera(key); if (cam) map[id] = {cams:[cam], why:person ? "Person" : "Motion", count:dom === "sensor"}; }
   });
+  // Frigate gives both person_occupancy (on/off) and person_count sensors: when a camera has an on/off
+  // sensor, the counts are redundant, so keep only the on/off one.
+  var hasBin = {};
+  each(map, function(id, h){ if (!h.count && h.why !== "Front door") hasBin[h.cams[0]] = true; });
+  each(map, function(id, h){ if (h.count && hasBin[h.cams[0]]) delete map[id]; });
   return map;
 }
 function detected(st){ return !!st && (st.state === "on" || (/^\d+$/.test(st.state) && +st.state > 0)); }
+var lastDetect = null;   // shown in settings, to tell whether Home Assistant reported anything
 function motionCheck(d){
-  if (!motionCfg.on || !detected(d.new_state) || detected(d.old_state)) return;
-  var cam = motionMap()[d.entity_id]; if (!cam) return;
-  if (motionCfg.onlyPhotos && current !== "photos") return;
-  showMotion([cam]);
+  if (!detected(d.new_state) || detected(d.old_state)) return;
+  var hit = motionMap()[d.entity_id]; if (!hit) return;
+  var shown = motionCfg.on && !(motionCfg.onlyPhotos && current !== "photos");
+  lastDetect = {id:d.entity_id, at:new Date(), shown:shown};
+  if ($("#settings").style.display === "block") $("#mFound").textContent = motionFoundText();
+  if (shown) showMotion(hit.cams, hit.why);
 }
 function streamUrl(cam){
   var e = states[cam], tok = e && e.attributes && e.attributes.access_token;
@@ -728,9 +748,9 @@ function playDing(){
     dingEl.volume = 1; dingEl.currentTime = 0; var pr = dingEl.play(); if (pr && pr.then) pr.then(null, function(){});
   }catch(e){}
 }
-function showMotion(cams){
+function showMotion(cams, why){
   var pop = $("#motionPop"), i, changed = false, fresh = false;
-  for (i = 0; i < cams.length; i++) if (!mpActive[cams[i]]){ mpActive[cams[i]] = true; changed = true; fresh = true; }
+  for (i = 0; i < cams.length; i++) if (!mpActive[cams[i]]){ mpActive[cams[i]] = why || "Person"; changed = true; fresh = true; }
   if (fresh) playDing();
   // Inside a full screen slideshow only the slideshow is visible, so the popup goes in there.
   var host = current === "photos" ? $("#view-photos") : document.body;
@@ -739,7 +759,7 @@ function showMotion(cams){
     var list = []; each(mpActive, function(k){ list.push(k); }); list.sort(function(x, y){ var a = camKey(states[x] || {entity_id:x}) || x, b = camKey(states[y] || {entity_id:y}) || y; return a < b ? -1 : a > b ? 1 : 0; });
     pop.className = list.length > 1 ? "two" : "";
     $("#mpBox").innerHTML = list.map(function(c){
-      return '<div class="mp-cam"><div><img data-cam="' + esc(c) + '" alt=""><span class="mp-tag">● ' + (motionCfg.trigger === "motion" ? "Motion" : "Person") + ' · ' + esc(nameOf(states[c] || {entity_id:c})) + '</span><span class="mp-bar"></span></div></div>';
+      return '<div class="mp-cam"><div><img data-cam="' + esc(c) + '" alt=""><span class="mp-tag">● ' + esc(mpActive[c]) + ' · ' + esc(nameOf(states[c] || {entity_id:c})) + '</span><span class="mp-bar"></span></div></div>';
     }).join("") + '<div class="mp-x">Tap to close</div>';
     $$("#mpBox img").forEach(function(img){
       var c = img.getAttribute("data-cam");
@@ -770,10 +790,26 @@ function hideMotion(){
 $("#motionPop").addEventListener("click", function(ev){ ev.stopPropagation(); hideMotion(); });
 function motionFoundText(){
   if (!connected) return "Not connected yet.";
-  var map = motionMap(), out = []; each(map, function(s, c){ out.push(s + " → " + c); });
-  var missing = []; for (var i = 0; i < MOTION_CAMS.length; i++){ var hit = false; each(map, function(s, c){ if (camKey(states[c] || {entity_id:c}) === MOTION_CAMS[i]) hit = true; }); if (!hit) missing.push(MOTION_CAMS[i]); }
+  var map = motionMap(), out = [], i; each(map, function(s, h){ out.push(s + " → " + h.cams.join(" + ")); });
+  var missing = []; for (i = 0; i < MOTION_CAMS.length; i++){ var hit = false; each(map, function(s, h){ if (h.why !== "Front door") for (var j = 0; j < h.cams.length; j++) if (camKey(states[h.cams[j]] || {entity_id:h.cams[j]}) === MOTION_CAMS[i]) hit = true; }); if (!hit) missing.push(MOTION_CAMS[i]); }
   var what = motionCfg.trigger === "motion" ? "motion" : "person (human) detection";
-  return (out.length ? "Watching: " + out.join(", ") + ". " : "") + (missing.length ? "No " + what + " sensor found for " + missing.join(" / ") + ". Turn on person detection for that camera in Home Assistant, or add the sensor above." : "");
+  var cams = frontCams();
+  var last = lastDetect ? " Last detection: " + lastDetect.id + " at " + hm(lastDetect.at) + (lastDetect.shown ? "." : " (popup off or not on the slideshow).") : " No detection since this page opened.";
+  return (cams.length < MOTION_CAMS.length ? "Cameras found: " + (cams.join(", ") || "none") + ". " : "") +
+    (out.length ? "Watching: " + out.join(", ") + ". " : "Watching nothing yet. ") +
+    (missing.length ? "No " + what + " sensor found for " + missing.join(" / ") + ". Turn on person detection for that camera in Home Assistant, or add the sensor above." : "") + last;
+}
+/* Everything in Home Assistant that looks related, so the right sensor can be picked by hand. */
+function motionSeenText(){
+  if (!connected) return "";
+  var out = [];
+  each(states, function(id, e){
+    var dom = domainOf(id); if (dom !== "binary_sensor" && dom !== "sensor" && dom !== "camera" && dom !== "event") return;
+    var sid = squash(id + " " + nameOf(e));
+    if (/frontcam|frontcamera|frontdoor|frontporch|doorbell/.test(sid)) out.push(id + " (" + e.state + ")");
+  });
+  out.sort();
+  return out.length ? "Related in Home Assistant: " + out.slice(0, 40).join(", ") + (out.length > 40 ? " …" : "") : "Nothing named frontcam or front door was found in Home Assistant.";
 }
 
 /* ---------- photo slideshow ---------- */
@@ -1223,22 +1259,23 @@ tick(); setInterval(tick, 10000);
 function openSettings(){
   $("#sUrl").value = cfg.url || ""; $("#sToken").value = cfg.token || "";
   $("#mOn").checked = !!motionCfg.on; $("#mOnlyPh").checked = !!motionCfg.onlyPhotos; $("#mMode").value = motionCfg.mode; $("#mTrig").value = motionCfg.trigger; $("#mDing").checked = !!motionCfg.ding;
-  $("#mSecs").value = motionCfg.secs; $("#mMap").value = motionCfg.map || ""; $("#mFound").textContent = motionFoundText();
+  $("#mSecs").value = motionCfg.secs; $("#mMap").value = motionCfg.map || ""; $("#mFound").textContent = motionFoundText(); $("#mSeen").textContent = motionSeenText(); $("#mDoor").checked = !!motionCfg.door;
   $("#settings").style.display = "block";
 }
 function readMotionSettings(){
-  motionCfg.on = $("#mOn").checked; motionCfg.onlyPhotos = $("#mOnlyPh").checked; motionCfg.mode = $("#mMode").value; motionCfg.trigger = $("#mTrig").value; motionCfg.ding = $("#mDing").checked;
+  motionCfg.on = $("#mOn").checked; motionCfg.onlyPhotos = $("#mOnlyPh").checked; motionCfg.mode = $("#mMode").value; motionCfg.trigger = $("#mTrig").value; motionCfg.ding = $("#mDing").checked; motionCfg.door = $("#mDoor").checked;
   motionCfg.secs = Math.min(120, Math.max(5, parseInt($("#mSecs").value, 10) || 15)); motionCfg.map = $("#mMap").value;
   save("motionCfg", motionCfg);
 }
+$("#mDoor").addEventListener("change", function(){ readMotionSettings(); $("#mFound").textContent = motionFoundText(); });
 $("#mTrig").addEventListener("change", function(){ readMotionSettings(); $("#mFound").textContent = motionFoundText(); });
 $("#mMap").addEventListener("change", function(){ readMotionSettings(); $("#mFound").textContent = motionFoundText(); });
 $("#mTest").addEventListener("click", function(){
   readMotionSettings();
-  var cams = [], seen = {}; each(motionMap(), function(s, c){ if (!seen[c]){ seen[c] = true; cams.push(c); } });
-  if (!cams.length) for (var i = 0; i < MOTION_CAMS.length; i++){ var c = findCamera(MOTION_CAMS[i]); if (c) cams.push(c); }
+  var cams = [], seen = {}; each(motionMap(), function(s, h){ for (var j = 0; j < h.cams.length; j++) if (!seen[h.cams[j]]){ seen[h.cams[j]] = true; cams.push(h.cams[j]); } });
+  if (!cams.length) cams = frontCams();
   if (!cams.length){ toast("No frontcam1 / frontcam2 camera found in Home Assistant.", 6000); return; }
-  $("#settings").style.display = "none"; showMotion(cams);
+  $("#settings").style.display = "none"; showMotion(cams, "Test");
 });
 $("#openSettings").addEventListener("click", openSettings);
 $("#sVoice").addEventListener("click", function(){
