@@ -102,7 +102,9 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 #view-photos.idle .ph-ctl{opacity:0}
 .ph-talk{position:absolute;right:14px;bottom:96px;z-index:3;height:56px;padding:0 18px 0 14px;border-radius:28px;border:1px solid rgba(255,255,255,.35);color:#fff;font-size:16px;font-weight:600;background:rgba(37,99,235,.75);box-shadow:0 4px 18px rgba(0,0,0,.35)}
 .ph-talk i{font-style:normal;font-size:22px;vertical-align:middle;margin-right:6px}
-.ph-talk.on{background:rgba(239,68,68,.85)}
+.ph-talk.on,.jbtn.mic.on{background:rgba(239,68,68,.9);border-color:rgba(239,68,68,.9);color:#fff;-webkit-animation:lvPulse 1.4s infinite;animation:lvPulse 1.4s infinite}
+@-webkit-keyframes lvPulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.6)}100%{box-shadow:0 0 0 16px rgba(239,68,68,0)}}
+@keyframes lvPulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.6)}100%{box-shadow:0 0 0 16px rgba(239,68,68,0)}}
 #view-photos.idle .ph-talk{opacity:.55}
 .ph-jv{position:absolute;left:14px;top:14px;z-index:4;width:420px;max-width:62%;display:none;color:#fff}
 .ph-jv .bub{background:rgba(15,18,22,.82);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:10px 14px;margin-bottom:8px;font-size:16px;line-height:1.35;max-height:260px;overflow-y:auto;-webkit-overflow-scrolling:touch;word-wrap:break-word}
@@ -1110,7 +1112,7 @@ function voicePlan(){
   if (synth && window.SpeechSynthesisUtterance) return {kind:"browser", voice:null};
   return {kind:"none"};
 }
-function stopSpeaking(){ try{ if (synth && (synth.speaking || synth.pending)) synth.cancel(); }catch(e){} try{ if (ttsAudio){ ttsAudio.pause(); } }catch(e){} }
+function stopSpeaking(){ haPending = false; try{ if (synth && (synth.speaking || synth.pending)) synth.cancel(); }catch(e){} try{ if (ttsAudio){ ttsAudio.pause(); } }catch(e){} }
 function speakBrowser(text, voice){
   // Short pieces: Chrome stops long utterances after about 15 seconds, and iOS is happier with them too.
   var parts = text.match(/[^.!?\n]+[.!?]*\s*/g) || [text];
@@ -1125,15 +1127,18 @@ function speakBrowser(text, voice){
   }
   try{ if (synth.paused) synth.resume(); }catch(e){}
 }
+var haPending = false;
 function speakHa(entity, text){
+  haPending = true;
   var body = {engine_id:entity, message:text, cache:true};
   if (/piper/i.test(entity) && cfg.haTtsVoice !== "") body.options = {voice:cfg.haTtsVoice || "en_GB-alan-medium"};
   return xhr("POST", baseUrl() + "/api/tts_get_url", {headers:{Authorization:"Bearer " + token, "Content-Type":"application/json"}, body:JSON.stringify(body)})
     .then(function(txt){
       var j = JSON.parse(txt), url = j.path ? baseUrl() + j.path : j.url;
       ttsAudio = ttsAudio || new Audio(); ttsAudio.src = url;
-      var pr = ttsAudio.play(); if (pr && pr["catch"]) pr["catch"](function(err){ toast("The iPad blocked the voice. Tap the screen once, then try again.", 6000); });
-    });
+      ttsAudio.onended = ttsAudio.onerror = function(){ haPending = false; };
+      var pr = ttsAudio.play(); if (pr && pr["catch"]) pr["catch"](function(err){ haPending = false; toast("The iPad blocked the voice. Tap the screen once, then try again.", 6000); });
+    }, function(err){ haPending = false; throw err; });
 }
 function speak(text, force){
   if (!(cfg.chatSpeak || speakForce || force)) return;
@@ -1190,52 +1195,80 @@ $("#jvSpeak").addEventListener("click", function(){
   if (cfg.chatSpeak) speak(cfg.persona === "friendly" ? "Okay, I'll read replies aloud." : "Very good, sir."); else stopSpeaking();
 });
 speakBtn();
-var listening = false, rec = null;
 if (!Rec || !window.isSecureContext) $("#jvMic").style.display = "none";
-$("#jvMic").addEventListener("click", function(){
-  if (listening){ try{ rec.stop(); }catch(e){} return; }
-  rec = new Rec(); rec.lang = cfg.lang || "en-US"; rec.interimResults = true;
-  rec.onstart = function(){ listening = true; $("#jvMic").className = "jbtn mic on"; $("#jvInput").placeholder = "Listening…"; };
-  rec.onresult = function(ev){ var r = ev.results[ev.results.length - 1]; $("#jvInput").value = r[0].transcript; if (r.isFinal) ask(r[0].transcript); };
-  rec.onend = function(){ listening = false; $("#jvMic").className = "jbtn mic"; $("#jvInput").placeholder = "Message Jarvis…"; };
-  rec.onerror = function(){ toast("The microphone didn't work here. Type instead."); };
-  try{ rec.start(); }catch(e){}
-});
+$("#jvMic").addEventListener("click", function(){ liveToggle("chat"); });
 
 /* Jarvis on the photo frame: one tap to talk (or type, where the browser has no speech recognition; the iPad
    keyboard's own dictation key works there too). The answer shows over the photo and is read aloud. */
 var phJvT = null;
 function phJvShow(){ $("#phJv").style.display = "block"; clearTimeout(phJvT); clearTimeout(idleT); }
-function phJvHideLater(ms){ clearTimeout(phJvT); phJvT = setTimeout(function(){ if (document.activeElement !== $("#phJvIn")) $("#phJv").style.display = "none"; }, ms || 25000); }
+function phJvHideLater(ms){ clearTimeout(phJvT); phJvT = setTimeout(function(){ if (live.on && live.target === "photo") return; if (document.activeElement !== $("#phJvIn")) $("#phJv").style.display = "none"; }, ms || 25000); }
 function phJvRender(q, a){
   $("#phJvLog").innerHTML = (q ? '<div class="bub me">' + esc(q) + "</div>" : "") +
     (a ? '<div class="bub"><small>' + esc(jvName()) + "</small>" + (a.thinking ? "● ● ●" : esc(a.text).replace(/\n/g, "<br>")) + "</div>" : "");
 }
-function phAsk(text){
-  text = String(text || "").replace(/^\s+|\s+$/g, ""); if (!text) return;
+function phAsk(text, done){
+  text = String(text || "").replace(/^\s+|\s+$/g, ""); if (!text){ if (done) done(); return; }
   $("#phJvIn").value = ""; try{ $("#phJvIn").blur(); }catch(e){}
   phJvShow(); phJvRender(text, {thinking:true});
   speakForce = true;
-  ask(text, function(ai){ speakForce = false; phJvRender(text, ai); phJvShow(); phJvHideLater(Math.min(60000, 12000 + ai.text.length * 90)); });
+  if (jvBusy || !connected){ if (!connected) toast("Not connected to Home Assistant yet."); if (done) done(); return; }
+  ask(text, function(ai){ speakForce = false; phJvRender(text, ai); phJvShow(); phJvHideLater(Math.min(60000, 12000 + ai.text.length * 90)); if (done) done(); });
 }
-var phRec = null, phListening = false;
+/* Live listening (where the browser has speech recognition): press once and Jarvis keeps listening, command after
+   command, until pressed again. Recognition pauses while a command runs and while Jarvis speaks, so he never hears himself. */
+var live = {on:false, rec:null, target:"photo", busy:false, errs:0};
+function isSpeaking(){
+  try{ if (synth && (synth.speaking || synth.pending)) return true; }catch(e){}
+  return haPending || !!(ttsAudio && !ttsAudio.paused && !ttsAudio.ended && ttsAudio.src !== SILENT_WAV);
+}
+function liveUi(heard){
+  var on = live.on, hearing = on && !!live.rec && !live.busy;
+  $("#phTalk").className = "ph-talk" + (on && live.target === "photo" ? " on" : "");
+  $("#phTalk").lastChild.textContent = on && live.target === "photo" ? (hearing ? "Listening · tap to stop" : "Jarvis is answering…") : "Jarvis";
+  $("#jvMic").className = "jbtn mic" + (on && live.target === "chat" ? " on" : "");
+  $("#jvInput").placeholder = on && live.target === "chat" ? (hearing ? "Listening… tap 🎤 to stop" : "Working…") : "Message Jarvis…";
+  if (heard != null && live.target === "photo"){ phJvShow(); phJvRender(heard || "…", null); }
+  if (heard != null && live.target === "chat") $("#jvInput").value = heard;
+}
+function liveStop(){ live.on = false; var r = live.rec; live.rec = null; try{ if (r) r.abort(); }catch(e){} liveUi(); if (!jvBusy) phJvHideLater(4000); }
+function liveToggle(target){
+  if (live.on && live.target === target){ liveStop(); return; }
+  if (live.on) liveStop();
+  stopSpeaking(); live.on = true; live.target = target; live.errs = 0; liveListen(); liveUi(target === "photo" ? "…" : null);
+}
+function liveListen(){
+  if (!live.on || live.rec) return;
+  if (live.busy || jvBusy || isSpeaking()){ setTimeout(liveListen, 300); return; }
+  var r = new Rec(); live.rec = r;
+  r.lang = cfg.lang || "en-US"; r.continuous = true; r.interimResults = true;
+  r.onstart = function(){ live.errs = 0; liveUi(); };
+  r.onresult = function(ev){
+    if (live.rec !== r) return;
+    var res = ev.results[ev.results.length - 1], t = res[0].transcript.replace(/^\s+|\s+$/g, "");
+    liveUi(t);
+    if (!res.isFinal || !t) return;
+    live.busy = true; live.rec = null; try{ r.abort(); }catch(e){}
+    liveUi();
+    var done = function(){ live.busy = false; liveUi(); setTimeout(liveListen, 400); };
+    if (live.target === "photo") phAsk(t, done); else if (!connected || jvBusy) done(); else { $("#jvInput").value = ""; ask(t, done); }
+  };
+  r.onerror = function(ev){
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed"){ toast("Microphone permission was denied."); liveStop(); return; }
+    if (ev.error !== "no-speech" && ev.error !== "aborted") live.errs++;
+    if (live.errs >= 5){ toast("Voice error: " + ev.error + ". Stopped listening."); liveStop(); }
+  };
+  r.onend = function(){ if (live.rec === r){ live.rec = null; if (live.on && !live.busy) setTimeout(liveListen, 250 + live.errs * 700); } liveUi(); };
+  try{ r.start(); }catch(e){ live.rec = null; setTimeout(liveListen, 1000); }
+}
 $("#phTalk").addEventListener("click", function(ev){
   ev.stopPropagation(); wake();
+  if (Rec && window.isSecureContext){ liveToggle("photo"); return; }
   if (jvBusy) return;
-  stopSpeaking();
-  if (Rec && window.isSecureContext){
-    if (phListening){ try{ phRec.stop(); }catch(e){} return; }
-    phRec = new Rec(); phRec.lang = cfg.lang || "en-US"; phRec.interimResults = true;
-    phRec.onstart = function(){ phListening = true; $("#phTalk").className = "ph-talk on"; $("#phTalk").lastChild.textContent = "Listening…"; phJvShow(); phJvRender("…", null); };
-    phRec.onresult = function(e){ var r = e.results[e.results.length - 1]; phJvRender(r[0].transcript, null); if (r.isFinal) phAsk(r[0].transcript); };
-    phRec.onend = function(){ phListening = false; $("#phTalk").className = "ph-talk"; $("#phTalk").lastChild.textContent = "Jarvis"; if (!jvBusy) phJvHideLater(6000); };
-    phRec.onerror = function(){ phJvShow(); $("#phJvIn").focus(); };
-    try{ phRec.start(); return; }catch(e){}
-  }
-  phJvShow(); phJvRender("", null); $("#phJvIn").focus();
+  stopSpeaking(); phJvShow(); phJvRender("", null); $("#phJvIn").focus();
 });
 $("#phJvForm").addEventListener("submit", function(ev){ ev.preventDefault(); phAsk($("#phJvIn").value); });
-$("#phJvX").addEventListener("click", function(ev){ ev.stopPropagation(); $("#phJv").style.display = "none"; stopSpeaking(); });
+$("#phJvX").addEventListener("click", function(ev){ ev.stopPropagation(); if (live.on) liveStop(); $("#phJv").style.display = "none"; stopSpeaking(); });
 $("#phJv").addEventListener("click", function(ev){ ev.stopPropagation(); phJvShow(); });
 $("#phJv").addEventListener("touchstart", function(ev){ ev.stopPropagation(); });
 
@@ -1249,6 +1282,7 @@ function show(v){
   if (v === "cams") renderCams();
   if (v === "photos") startPhotos(); else { clearTimeout(photoTimer); pseudoOff(); }
   if (v === "jarvis") renderChat();
+  if (live.on && ((live.target === "photo" && v !== "photos") || (live.target === "chat" && v !== "jarvis"))) liveStop();
   if ($("#motionPop").style.display === "block") showMotion([]);
   save("liteView", v);
 }
