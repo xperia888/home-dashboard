@@ -157,6 +157,25 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 #motionPop .mp-cam div{position:relative;background:#000;border-radius:14px;overflow:hidden;padding-top:56.25%;border:3px solid #ef4444;box-shadow:0 8px 40px rgba(0,0,0,.6)}
 #motionPop img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain}
 #motionPop .mp-tag{position:absolute;left:10px;top:10px;background:#ef4444;color:#fff;font-weight:700;font-size:15px;padding:5px 12px;border-radius:999px;text-shadow:none}
+/* front door person history (slideshow) */
+.ph-hist{position:absolute;top:0;left:0;right:0;bottom:0;z-index:6;display:none;background:#0d0f12;color:#fff;text-align:left}
+.ph-hist .hv-head{position:absolute;top:0;left:0;right:0;height:56px;padding:14px 60px 0 16px;border-bottom:1px solid rgba(255,255,255,.15);white-space:nowrap;overflow:hidden}
+.ph-hist .hv-head b{font-size:18px}.ph-hist .hv-head span{margin-left:10px;font-size:12px;opacity:.6}
+.ph-hist .hv-head button{position:absolute;right:10px;top:8px;width:40px;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:18px}
+.ph-hist .hv-body{position:absolute;top:56px;left:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px}
+.ph-hist .hv-day{clear:both;padding:10px 6px 4px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;opacity:.65}
+.ph-hist .hv-ev{float:left;width:25%;padding:6px}
+.ph-hist .hv-ev div{position:relative;padding-top:75%;background:#222;border-radius:10px;overflow:hidden}
+.ph-hist .hv-ev img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
+.ph-hist .hv-ev span{position:absolute;left:0;right:0;bottom:0;padding:16px 8px 6px;font-size:13px;background:-webkit-linear-gradient(top,rgba(0,0,0,0),rgba(0,0,0,.8));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.8))}
+.ph-hist .hv-row{clear:both;padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.1);font-size:16px}
+.ph-hist .hv-row small{opacity:.65;margin-left:8px}
+.ph-hist .hv-msg{padding:40px 16px;text-align:center;opacity:.8;clear:both}
+.ph-hist .hv-big{position:absolute;top:56px;left:0;right:0;bottom:0;display:none;background:#000;text-align:center}
+.ph-hist .hv-big img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain}
+.ph-hist .hv-big div{position:absolute;left:0;right:0;bottom:0;padding:10px;background:rgba(0,0,0,.6);font-size:15px}
+@media (max-width:820px){.ph-hist .hv-ev{width:33.333%}}
+@media (max-width:560px){.ph-hist .hv-ev{width:50%}}
 #motionPop .mp-wait{position:absolute;top:50%;left:0;right:0;margin-top:-10px;color:#fff;font-size:16px;opacity:.8}
 #motionPop .mp-bar{position:absolute;left:0;bottom:0;height:4px;background:#ef4444;width:100%}
 #motionPop .mp-x{margin-top:8px;color:#fff;font-size:14px;opacity:.8}
@@ -210,11 +229,13 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
       <div class="ph-jv" id="phJv"><div id="phJvLog"></div>
         <form id="phJvForm" autocomplete="off"><input id="phJvIn" placeholder="Ask Jarvis anything…" autocomplete="off"><button class="go" type="submit">➤</button><button class="x" type="button" id="phJvX" aria-label="Close">✕</button></form></div>
       <button class="ph-talk" id="phTalk" type="button" aria-label="Talk to Jarvis"><i>🎤</i><span>Jarvis</span></button>
+      <div class="ph-hist" id="phHist"><div class="hv-head"><b>Front door: people seen</b><span id="hvSrc"></span><button type="button" data-hv="close" aria-label="Close">✕</button></div>
+        <div class="hv-body" id="hvBody"></div><div class="hv-big" id="hvBig"><img id="hvBigImg" alt=""><div id="hvBigCap"></div></div></div>
       <div class="ph-over">
         <div class="ph-time"><b id="phClock"></b><span id="phDate"></span></div>
         <div class="ph-tz"><small>Taipei</small><b id="phTzTime"></b><span id="phTzDate"></span></div>
         <div class="ph-ctl">
-          <button data-ph="prev" aria-label="Previous photo">◀</button><button data-ph="play" id="phPlay" aria-label="Pause">❚❚</button><button data-ph="next" aria-label="Next photo">▶</button><button data-ph="full" id="phFull" aria-label="Full screen"></button>
+          <button data-ph="prev" aria-label="Previous photo">◀</button><button data-ph="play" id="phPlay" aria-label="Pause">❚❚</button><button data-ph="next" aria-label="Next photo">▶</button><button data-ph="hist" aria-label="Front door history">👤 History</button><button data-ph="full" id="phFull" aria-label="Full screen"></button>
         </div>
       </div>
     </section>
@@ -247,6 +268,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
   <label for="mMap">Motion sensors (optional)</label><textarea id="mMap" autocapitalize="off" autocorrect="off" placeholder="binary_sensor.frontcam1_person = camera.frontcam1"></textarea>
   <small>Leave empty to find them by name. One per line: sensor = camera (or several cameras, e.g. binary_sensor.front_door = camera.frontcam1 camera.frontcam2).</small>
   <label class="ck"><input type="checkbox" id="mDoor"> Also show both cameras when the front door opens</label>
+  <label for="mFrig">Frigate instance id (for the History button)</label><input id="mFrig" placeholder="frigate" autocapitalize="off" autocorrect="off">
   <small id="mFound"></small>
   <small id="mSeen" style="word-wrap:break-word"></small>
   <button class="btn" id="mTest" type="button">Test popup</button>
@@ -260,7 +282,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.13-13";
+var APP_VERSION = "2026.12.13-14";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -859,6 +881,109 @@ function motionSeenText(){
   return out.length ? "Related in Home Assistant: " + out.slice(0, 40).join(", ") + (out.length > 40 ? " …" : "") : "Nothing named frontcam or front door was found in Home Assistant.";
 }
 
+/* ---------- front door person history (button on the slideshow) ----------
+   Frigate's event list through its Home Assistant integration (with thumbnails, signed so an <img> can load
+   them); if that isn't there, the on/off history of the person sensors from Home Assistant's recorder. */
+var HIST_HOURS = 24, histPaused = false;
+function dayLabel(d){
+  var now = new Date(), y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return "Today";
+  if (d.toDateString() === y.toDateString()) return "Yesterday";
+  return DAYS[d.getDay()] + ", " + MONTHS[d.getMonth()] + " " + d.getDate();
+}
+function camLabel(key){ var c = findCamera(key); return c ? nameOf(states[c] || {entity_id:c}) : key; }
+function frigateCamNames(){
+  var names = [], i;
+  for (i = 0; i < MOTION_CAMS.length; i++){
+    names.push(MOTION_CAMS[i]);
+    var c = findCamera(MOTION_CAMS[i]); if (c){ var n = c.split(".")[1]; if (names.indexOf(n) < 0) names.push(n); }
+  }
+  return names;
+}
+function openHistory(){
+  var box = $("#phHist"); box.style.display = "block"; $("#hvBig").style.display = "none";
+  if (playing){ histPaused = true; clearTimeout(photoTimer); }
+  $("#hvBody").innerHTML = '<div class="hv-msg">Loading…</div>'; $("#hvSrc").textContent = "";
+  if (!connected){ $("#hvBody").innerHTML = '<div class="hv-msg">Not connected to Home Assistant.</div>'; return; }
+  frigateHistory().then(null, function(){ return haHistory(); }).then(null, function(err){
+    $("#hvBody").innerHTML = '<div class="hv-msg">Couldn\'t load the history: ' + esc(err && err.message || "error") + "</div>";
+  });
+}
+function closeHistory(){
+  $("#phHist").style.display = "none"; $("#hvBigImg").src = "";
+  if (histPaused){ histPaused = false; if (playing) schedule(); }
+}
+function frigateHistory(){
+  var inst = motionCfg.frigateId || "frigate";
+  return send({type:"frigate/events/get", instance_id:inst, cameras:frigateCamNames(), labels:["person"],
+               after:Math.floor(Date.now() / 1000) - HIST_HOURS * 3600, limit:60}).then(function(r){
+    var list = typeof r === "string" ? JSON.parse(r) : r;
+    if (!list || typeof list.length !== "number") throw new Error("Unexpected answer from Frigate");
+    $("#hvSrc").textContent = "Frigate · last " + HIST_HOURS + " hours";
+    if (!list.length){ $("#hvBody").innerHTML = '<div class="hv-msg">Frigate saw nobody at the front cameras in the last ' + HIST_HOURS + " hours.</div>"; return; }
+    var html = "", lastDay = "", jobs = [];
+    list.sort(function(a, b){ return b.start_time - a.start_time; });
+    for (var i = 0; i < list.length; i++){
+      var ev = list[i], d = new Date(ev.start_time * 1000), day = dayLabel(d);
+      if (day !== lastDay){ html += '<div class="hv-day">' + esc(day) + "</div>"; lastDay = day; }
+      var secs = ev.end_time ? Math.max(1, Math.round(ev.end_time - ev.start_time)) : 0;
+      var score = ev.top_score || (ev.data && ev.data.top_score) || ev.score || 0;
+      var cap = hm(d) + " · " + camLabel(ev.camera) + (secs ? " · " + secs + "s" : " · now") + (score ? " · " + Math.round(score * 100) + "%" : "");
+      html += '<div class="hv-ev" data-hv="ev" data-id="' + esc(ev.id) + '" data-snap="' + (ev.has_snapshot ? 1 : 0) + '" data-cap="' + esc(cap) + '"><div><img id="hvT' + i + '" alt=""><span>' + esc(cap) + "</span></div></div>";
+      jobs.push({img:"hvT" + i, path:"/api/frigate/" + inst + "/thumbnail/" + ev.id});
+    }
+    $("#hvBody").innerHTML = html;
+    jobs.forEach(function(j){ signed(j.path).then(function(u){ var im = document.getElementById(j.img); if (im) im.src = u; }, function(){}); });
+  });
+}
+/* An <img> can't send the sign-in header, so ask Home Assistant for a signed link. */
+function signed(path){
+  return send({type:"auth/sign_path", path:path, expires:3600}).then(function(r){ return baseUrl() + r.path; });
+}
+function haHistory(){
+  var ids = []; each(motionMap(), function(id, h){ if (h.why !== "Front door" && !h.count) ids.push(id); });
+  if (!ids.length) each(motionMap(), function(id, h){ if (h.why !== "Front door") ids.push(id); });
+  if (!ids.length) throw new Error("no person sensors found for the front cameras");
+  var from = new Date(Date.now() - HIST_HOURS * 3600000).toISOString();
+  return rest("/api/history/period/" + encodeURIComponent(from) + "?filter_entity_id=" + encodeURIComponent(ids.join(",")) + "&minimal_response&no_attributes").then(function(res){
+    var evs = [];
+    for (var i = 0; i < res.length; i++){
+      var rows = res[i], id = rows.length && rows[0].entity_id, key = id && camKey(states[id] || {entity_id:id});
+      for (var j = 0; j < rows.length; j++){
+        if (!detected(rows[j]) || (j > 0 && detected(rows[j - 1]))) continue;
+        var start = isoMs(rows[j].last_changed), end = NaN;
+        for (var k = j + 1; k < rows.length; k++) if (!detected(rows[k])){ end = isoMs(rows[k].last_changed); break; }
+        if (j === 0 && Date.now() - start > HIST_HOURS * 3600000 - 60000) continue;   // the state at the window start, not a new detection
+        evs.push({t:start, secs:isNaN(end) ? 0 : Math.max(1, Math.round((end - start) / 1000)), cam:key || id});
+      }
+    }
+    $("#hvSrc").textContent = "Home Assistant history · last " + HIST_HOURS + " hours (no pictures)";
+    if (!evs.length){ $("#hvBody").innerHTML = '<div class="hv-msg">No person detected at the front cameras in the last ' + HIST_HOURS + " hours.</div>"; return; }
+    evs.sort(function(a, b){ return b.t - a.t; });
+    var html = "", lastDay = "";
+    for (i = 0; i < evs.length; i++){
+      var d = new Date(evs[i].t), day = dayLabel(d);
+      if (day !== lastDay){ html += '<div class="hv-day">' + esc(day) + "</div>"; lastDay = day; }
+      html += '<div class="hv-row">' + esc(hm(d)) + " · " + esc(camLabel(evs[i].cam)) + "<small>" + (evs[i].secs ? evs[i].secs + " s" : "now") + "</small></div>";
+    }
+    $("#hvBody").innerHTML = html;
+  });
+}
+$("#phHist").addEventListener("click", function(ev){
+  ev.stopPropagation();
+  var t = ev.target; while (t && t !== this && !(t.getAttribute && t.getAttribute("data-hv"))) t = t.parentNode;
+  if ($("#hvBig").style.display === "block" && (!t || t === this || t.getAttribute("data-hv") !== "close")){ $("#hvBig").style.display = "none"; $("#hvBigImg").src = ""; return; }
+  if (!t || t === this) return;
+  var a = t.getAttribute("data-hv");
+  if (a === "close"){ if ($("#hvBig").style.display === "block"){ $("#hvBig").style.display = "none"; $("#hvBigImg").src = ""; } else closeHistory(); }
+  else if (a === "ev"){
+    var id = t.getAttribute("data-id"), inst = motionCfg.frigateId || "frigate";
+    var path = "/api/frigate/" + inst + (t.getAttribute("data-snap") === "1" ? "/snapshot/" : "/thumbnail/") + id;
+    $("#hvBigCap").textContent = t.getAttribute("data-cap"); $("#hvBigImg").src = ""; $("#hvBig").style.display = "block";
+    signed(path).then(function(u){ $("#hvBigImg").src = u; }, function(){ $("#hvBigCap").textContent += " (picture unavailable)"; });
+  }
+});
+
 /* ---------- photo slideshow ---------- */
 var PHOTO_EXT = /\.(jpe?g|png|webp|gif|bmp)$/i;
 var SKIP_DIR = /^(@eaDir|#recycle|#snapshot|\.|\$recycle|thumbs?$|\.thumbnails|cache$|tmp$)/i;
@@ -949,6 +1074,7 @@ $("#view-photos").addEventListener("click", function(ev){
   else if (a === "next") showPhoto(1);
   else if (a === "play"){ playing = !playing; $("#phPlay").textContent = playing ? "❚❚" : "▶︎"; if (playing) schedule(); else clearTimeout(photoTimer); }
   else if (a === "full") toggleFull();
+  else if (a === "hist") openHistory();
 });
 
 /* Full screen: real Fullscreen API where it exists (prefixed on older iPads); otherwise cover the window,
@@ -1325,7 +1451,7 @@ function show(v){
   $$("#tabs button").forEach(function(b){ b.className = b.getAttribute("data-v") === v ? "on" : ""; });
   $$(".view").forEach(function(s){ s.className = s.className.replace(/\s*\bon\b/g, "") + (s.id === "view-" + v ? " on" : ""); });
   if (v === "cams") renderCams();
-  if (v === "photos") startPhotos(); else { clearTimeout(photoTimer); pseudoOff(); }
+  if (v === "photos") startPhotos(); else { if ($("#phHist").style.display === "block") closeHistory(); clearTimeout(photoTimer); pseudoOff(); }
   if (v === "jarvis") renderChat();
   if (live.on && ((live.target === "photo" && v !== "photos") || (live.target === "chat" && v !== "jarvis"))) liveStop();
   if ($("#motionPop").style.display === "block") showMotion([]);
@@ -1337,12 +1463,12 @@ function tick(){ var n = new Date(); $("#clock").textContent = hm(n); $("#date")
 tick(); setInterval(tick, 10000);
 function openSettings(){
   $("#sUrl").value = cfg.url || ""; $("#sToken").value = cfg.token || "";
-  $("#mOn").checked = !!motionCfg.on; $("#mOnlyPh").checked = !!motionCfg.onlyPhotos; $("#mMode").value = motionCfg.mode; $("#mDelay").value = motionCfg.delay; $("#mTrig").value = motionCfg.trigger; $("#mDing").checked = !!motionCfg.ding;
+  $("#mOn").checked = !!motionCfg.on; $("#mOnlyPh").checked = !!motionCfg.onlyPhotos; $("#mMode").value = motionCfg.mode; $("#mFrig").value = motionCfg.frigateId || ""; $("#mDelay").value = motionCfg.delay; $("#mTrig").value = motionCfg.trigger; $("#mDing").checked = !!motionCfg.ding;
   $("#mSecs").value = motionCfg.secs; $("#mMap").value = motionCfg.map || ""; $("#mFound").textContent = motionFoundText(); $("#mSeen").textContent = motionSeenText(); $("#mDoor").checked = !!motionCfg.door;
   $("#settings").style.display = "block";
 }
 function readMotionSettings(){
-  motionCfg.on = $("#mOn").checked; motionCfg.onlyPhotos = $("#mOnlyPh").checked; motionCfg.mode = $("#mMode").value; var dl = parseFloat($("#mDelay").value); motionCfg.delay = isNaN(dl) ? 1.5 : Math.min(10, Math.max(0, dl)); motionCfg.trigger = $("#mTrig").value; motionCfg.ding = $("#mDing").checked; motionCfg.door = $("#mDoor").checked;
+  motionCfg.on = $("#mOn").checked; motionCfg.onlyPhotos = $("#mOnlyPh").checked; motionCfg.mode = $("#mMode").value; motionCfg.frigateId = $("#mFrig").value.replace(/^\s+|\s+$/g, ""); var dl = parseFloat($("#mDelay").value); motionCfg.delay = isNaN(dl) ? 1.5 : Math.min(10, Math.max(0, dl)); motionCfg.trigger = $("#mTrig").value; motionCfg.ding = $("#mDing").checked; motionCfg.door = $("#mDoor").checked;
   motionCfg.secs = Math.min(120, Math.max(5, parseInt($("#mSecs").value, 10) || 15)); motionCfg.map = $("#mMap").value;
   save("motionCfg", motionCfg);
 }
