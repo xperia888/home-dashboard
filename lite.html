@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Home Lite">
+<meta name="theme-color" content="#0f1216">
+<title>Home Dashboard Lite</title>
+<!--
+  Lite dashboard for older tablets (iOS 9 and later, old Android browsers).
+  Plain ES5 JavaScript and simple CSS (no flex gap, no CSS variables, no inset, no color-mix), so it runs where index.html can't.
+  It shares the sign-in, favourites and photo settings that index.html saved in this browser, and the shared settings
+  an admin saved in Home Assistant. Install next to index.html: /config/www/dashboard/lite.html -> /local/dashboard/lite.html
+-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0f1216;color:#e8ebf0;font:15px/1.35 -apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:#f5a524}
+.app{position:absolute;top:0;left:0;right:0;bottom:0;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column;padding:10px 12px}
+header{-webkit-flex:none;flex:none;overflow:hidden;margin-bottom:8px}
+.clock{float:left;margin-right:14px}
+.clock b{display:block;font-size:30px;line-height:1;font-weight:600;letter-spacing:-.5px}
+.clock span{font-size:12px;color:#8b94a3}
+.hr{float:right;text-align:right}
+.status{display:inline-block;padding:5px 10px;border-radius:999px;background:#171b21;border:1px solid #2a303a;font-size:12px;color:#8b94a3;vertical-align:middle}
+.status i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#8b94a3;margin-right:5px}
+.status.ok i{background:#22c55e}.status.bad i{background:#ef4444}
+.iconbtn{display:inline-block;vertical-align:middle;margin-left:6px;width:36px;height:32px;border-radius:10px;background:#171b21;border:1px solid #2a303a}
+nav{clear:both;padding-top:8px;white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+nav button{display:inline-block;margin-right:6px;border:1px solid #2a303a;background:#171b21;border-radius:12px;padding:8px 14px;font-weight:600}
+nav button.on{background:#e8ebf0;color:#0f1216;border-color:#e8ebf0}
+main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
+.view{position:absolute;top:0;left:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:none}
+.view.on{display:block}
+.card{background:#171b21;border:1px solid #2a303a;border-radius:14px;padding:12px;margin-bottom:10px}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#8b94a3;margin:0 0 8px}
+.cols:after{content:"";display:table;clear:both}
+.col{float:left;width:50%;padding-right:5px}.col+.col{padding-right:0;padding-left:5px}
+.wx-now{font-size:40px;font-weight:600;line-height:1.1}
+.wx-sub{color:#8b94a3;font-size:13px}
+.wx-days{margin-top:8px;white-space:nowrap;overflow:hidden}
+.wx-days div{display:inline-block;width:19%;text-align:center;font-size:12px;color:#8b94a3}
+.wx-days b{display:block;color:#e8ebf0;font-size:14px}
+.ev{background:#1e232b;border-radius:10px;padding:7px 10px;margin-bottom:6px;border-left:4px solid #4f8cff;font-size:14px}
+.ev small{display:block;color:#8b94a3}
+.empty{color:#8b94a3;font-size:14px;padding:6px 0}
+.tiles{margin:0 -4px}
+.tiles:after{content:"";display:table;clear:both}
+.tile{float:left;width:25%;padding:4px}
+.tile>div{position:relative;height:104px;background:#1e232b;border:1px solid #2a303a;border-radius:12px;padding:8px 9px;overflow:hidden}
+.tile.on>div{background:#3a2f17;border-color:#8a6a24}
+.tile.unavail>div{opacity:.45}
+.tile .ic{font-size:22px;line-height:1}
+.tile .nm{font-weight:600;font-size:13px;margin-top:5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tile .st{font-size:12px;color:#8b94a3;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tile .row{position:absolute;left:8px;right:8px;bottom:7px;white-space:nowrap}
+.tile .row button{display:inline-block;min-width:34px;height:28px;margin-right:4px;border-radius:8px;border:1px solid #2a303a;background:#171b21;padding:0 6px;font-size:13px}
+@media (max-width:820px){.tile{width:33.333%}}
+@media (max-width:560px){.tile{width:50%}.col{float:none;width:auto;padding:0!important}}
+.chips{white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px;margin-bottom:4px}
+.chips button{display:inline-block;margin-right:6px;border:1px solid #2a303a;background:#171b21;border-radius:999px;padding:6px 12px;font-size:13px}
+.chips button.on{background:#f5a524;color:#111;border-color:#f5a524}
+.more{display:block;width:100%;margin:8px 0 16px;padding:10px;border-radius:12px;border:1px solid #2a303a;background:#171b21}
+.cams:after{content:"";display:table;clear:both}
+.cam{float:left;width:50%;padding:4px}
+.cam div{position:relative;background:#000;border-radius:12px;overflow:hidden;padding-top:56.25%}
+.cam img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
+.cam span{position:absolute;left:8px;bottom:6px;color:#fff;font-size:13px;font-weight:600;text-shadow:0 1px 4px #000}
+@media (max-width:560px){.cam{width:100%}}
+#camBig{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.92);z-index:50;display:none;text-align:center}
+#camBig img{max-width:100%;max-height:100%;position:absolute;top:50%;left:50%;-webkit-transform:translate(-50%,-50%);transform:translate(-50%,-50%)}
+/* photos */
+#view-photos{background:#000;border-radius:14px;overflow:hidden}
+#view-photos.fs,#view-photos:-webkit-full-screen{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:40;border-radius:0}
+.slide{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;opacity:0;-webkit-transition:opacity 1.5s;transition:opacity 1.5s}
+.slide.fit{object-fit:contain}
+.slide.show{opacity:1}
+.ph-over{position:absolute;left:0;right:0;bottom:0;padding:16px 18px;color:#fff;background:-webkit-linear-gradient(top,rgba(0,0,0,0),rgba(0,0,0,.6));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.6))}
+.ph-over:after{content:"";display:table;clear:both}
+.ph-time{float:left}
+.ph-time b{display:block;font-size:42px;line-height:1;font-weight:600;text-shadow:0 2px 10px rgba(0,0,0,.5)}
+.ph-time span{font-size:14px;opacity:.85}
+.ph-ctl{float:right;margin-top:8px;-webkit-transition:opacity .4s;transition:opacity .4s}
+.ph-ctl button{display:inline-block;margin-left:6px;height:42px;min-width:44px;padding:0 10px;border-radius:12px;color:#fff;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);font-size:15px}
+.ph-ctl svg{width:20px;height:20px;vertical-align:middle;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#view-photos.idle .ph-ctl{opacity:0}
+.ph-msg{position:absolute;top:40%;left:0;right:0;text-align:center;color:#fff;padding:0 20px}
+/* settings */
+#settings{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);z-index:60;display:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#settings .box{max-width:520px;margin:40px auto;background:#171b21;border:1px solid #2a303a;border-radius:16px;padding:16px}
+#settings label{display:block;font-size:13px;color:#8b94a3;margin:10px 0 4px}
+#settings input{width:100%;padding:9px 10px;border-radius:10px;border:1px solid #2a303a;background:#1e232b;color:#e8ebf0;font-size:16px}
+#settings small{display:block;color:#8b94a3;margin-top:4px}
+.btn{display:inline-block;padding:9px 16px;border-radius:10px;border:1px solid #2a303a;background:#1e232b;margin:12px 6px 0 0;text-decoration:none;color:#e8ebf0}
+.btn.pri{background:#f5a524;color:#111;border-color:#f5a524;font-weight:600}
+#toast{position:fixed;left:10px;right:10px;bottom:16px;text-align:center;z-index:70;display:none}
+#toast span{display:inline-block;background:#e8ebf0;color:#0f1216;padding:10px 16px;border-radius:12px;font-weight:600;max-width:100%}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="clock"><b id="clock">--:--</b><span id="date"></span> <span id="ver"></span></div>
+    <div class="hr">
+      <span class="status" id="status"><i></i><span>Starting…</span></span>
+      <button class="iconbtn" id="openSettings" aria-label="Settings">⚙︎</button>
+    </div>
+    <nav id="tabs">
+      <button data-v="home" class="on">Home</button>
+      <button data-v="devices">Devices</button>
+      <button data-v="cams">Cameras</button>
+      <button data-v="photos">Photos</button>
+    </nav>
+  </header>
+  <main>
+    <section class="view on" id="view-home">
+      <div class="cols">
+        <div class="col"><div class="card"><h2>Weather</h2><div id="weather" class="empty">Loading…</div></div></div>
+        <div class="col"><div class="card"><h2>Today</h2><div id="today" class="empty">Loading…</div></div></div>
+      </div>
+      <div class="card"><h2>Climate</h2><div class="tiles" id="climate"></div></div>
+      <div class="card"><h2 id="favTitle">Favourites</h2><div class="tiles" id="favs"></div></div>
+    </section>
+    <section class="view" id="view-devices">
+      <div class="chips" id="domChips"></div>
+      <div class="chips" id="roomChips"></div>
+      <div class="tiles" id="devList"></div>
+      <button class="more" id="devMore" style="display:none">Show more</button>
+    </section>
+    <section class="view" id="view-cams"><div class="cams" id="cams"></div></section>
+    <section class="view" id="view-photos">
+      <img class="slide" id="slideA" alt="">
+      <img class="slide" id="slideB" alt="">
+      <div class="ph-msg" id="phMsg">Loading photos…</div>
+      <div class="ph-over">
+        <div class="ph-time"><b id="phClock"></b><span id="phDate"></span></div>
+        <div class="ph-ctl">
+          <button data-ph="prev" aria-label="Previous photo">◀</button><button data-ph="play" id="phPlay" aria-label="Pause">❚❚</button><button data-ph="next" aria-label="Next photo">▶</button><button data-ph="full" id="phFull" aria-label="Full screen"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="camBig"><img id="camBigImg" alt=""></div>
+<div id="settings"><div class="box">
+  <b>Lite dashboard</b> <span id="verStamp" style="color:#8b94a3;font-size:12px"></span>
+  <p style="color:#8b94a3;font-size:13px;margin:6px 0 0">Made for older tablets. When this page is opened from Home Assistant (/local/dashboard/lite.html) leave both fields empty and it signs in with your Home Assistant login.</p>
+  <label for="sUrl">Home Assistant URL</label><input id="sUrl" placeholder="https://homeassistant.local:8123" autocapitalize="off" autocorrect="off">
+  <label for="sToken">Long-lived access token</label><input id="sToken" type="password" autocapitalize="off" autocorrect="off">
+  <small>Only needed when this page isn't served by Home Assistant.</small>
+  <button class="btn pri" id="sSave">Save &amp; connect</button><button class="btn" id="sClose">Close</button><a class="btn" href="index.html?full=1">Full dashboard</a>
+</div></div>
+<div id="toast"><span></span></div>
+
+<script>
+/* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
+(function(){
+"use strict";
+var APP_VERSION = "2026.12.13-1";
+
+/* ---------- helpers ---------- */
+function $(s){ return document.querySelector(s); }
+function $$(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function each(o, fn){ for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) fn(k, o[k]); }
+function inList(list, x){ return list.indexOf(x) >= 0; }
+function store(k, d){ try{ var v = localStorage.getItem("hd." + k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }
+function save(k, v){ try{ localStorage.setItem("hd." + k, JSON.stringify(v)); }catch(e){} }
+function pad(n){ return (n < 10 ? "0" : "") + n; }
+var DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+function hm(d){ var h = d.getHours(); return (h % 12 || 12) + ":" + pad(d.getMinutes()) + " " + (h < 12 ? "AM" : "PM"); }
+function longDate(d){ return DAYS[d.getDay()] + ", " + MONTHS[d.getMonth()] + " " + d.getDate(); }
+function domainOf(id){ return id.split(".")[0]; }
+function nameOf(e){ return (e.attributes && e.attributes.friendly_name) || e.entity_id; }
+var toastT;
+function toast(msg, ms){ var t = $("#toast"); t.firstChild.textContent = msg; t.style.display = "block"; clearTimeout(toastT); toastT = setTimeout(function(){ t.style.display = "none"; }, ms || 4000); }
+function setStatus(kind, text){ var s = $("#status"); s.className = "status " + (kind || ""); s.lastChild.textContent = text; }
+var ORIGIN = location.protocol + "//" + location.host;
+function haOrigin(u){
+  u = (u || "").replace(/^\s+|\s+$/g, ""); if (!u) return "";
+  if (!/^[a-z]+:\/\//i.test(u)) u = "http://" + u;
+  var m = u.match(/^([a-z]+:)\/\/([^\/?#]+)/i); return m ? m[1].replace(/^ws/i, "http") + "//" + m[2] : u;
+}
+function qs(o){ var a = []; each(o, function(k, v){ a.push(encodeURIComponent(k) + "=" + encodeURIComponent(v)); }); return a.join("&"); }
+function getParam(name){ var m = location.search.match(new RegExp("[?&]" + name + "=([^&]*)")); return m ? decodeURIComponent(m[1].replace(/\+/g, " ")) : null; }
+function xhr(method, url, opts){
+  opts = opts || {};
+  return new Promise(function(resolve, reject){
+    var r = new XMLHttpRequest(); r.open(method, url, true);
+    each(opts.headers || {}, function(k, v){ r.setRequestHeader(k, v); });
+    r.onload = function(){ if (r.status >= 200 && r.status < 300) resolve(r.responseText); else { var e = new Error("HTTP " + r.status); e.status = r.status; reject(e); } };
+    r.onerror = function(){ reject(new Error("Network error")); };
+    r.timeout = opts.timeout || 20000; r.ontimeout = function(){ reject(new Error("Timed out")); };
+    r.send(opts.body || null);
+  });
+}
+
+/* ---------- config (shared with index.html in this browser) ---------- */
+var cfg = store("cfg", {}) || {};
+cfg.url = cfg.url || ""; cfg.token = cfg.token || ""; cfg.calendars = cfg.calendars || []; cfg.weather = cfg.weather || "auto";
+var favs = store("favs", []) || [];
+var DEFAULT_PHOTO_FOLDER = "media-source://media_source/local/FNOS/photo";
+var photoCfg = store("photoCfg", {}) || {};
+if (!photoCfg.haFolder) photoCfg.haFolder = DEFAULT_PHOTO_FOLDER;
+if (!photoCfg.interval) photoCfg.interval = 8;
+if (photoCfg.shuffle == null) photoCfg.shuffle = true;
+var hidden = {}, areaOf = {};
+function baseUrl(){ return haOrigin(cfg.url) || ORIGIN; }
+$("#ver").textContent = "v" + APP_VERSION + " lite";
+$("#verStamp").textContent = "v" + APP_VERSION;
+
+/* ---------- sign in (same approach as index.html) ---------- */
+var OAUTH_CLIENT = ORIGIN + "/";
+function servedByHA(){ return /^\/(local|hacsfiles)\//.test(location.pathname) && (!cfg.url || haOrigin(cfg.url) === ORIGIN); }
+function hostAuth(){
+  try{ if (window.parent === window) return null; var h = window.parent.document.querySelector("home-assistant"); return (h && h.hass && h.hass.auth) || null; }catch(e){ return null; }
+}
+function tokenAuth(t, key){
+  return {
+    get accessToken(){ return t.access_token; },
+    get expired(){ return Date.now() > (t.expires || 0) - 60000; },
+    refreshAccessToken: function(){
+      return xhr("POST", ORIGIN + "/auth/token", {headers:{"Content-Type":"application/x-www-form-urlencoded"},
+        body:qs({grant_type:"refresh_token", refresh_token:t.refresh_token, client_id:t.clientId || OAUTH_CLIENT})})
+      .then(function(txt){ var j = JSON.parse(txt); t.access_token = j.access_token; t.expires = Date.now() + j.expires_in * 1000; try{ localStorage.setItem(key, JSON.stringify(t)); }catch(e){} },
+            function(err){ if (err.status === 400 || err.status === 403){ try{ localStorage.removeItem(key); }catch(e){} } throw new Error("Home Assistant sign-in expired"); });
+    }
+  };
+}
+function savedLogin(){
+  var keys = ["hd.oauth", "hassTokens"];
+  for (var i = 0; i < keys.length; i++){
+    try{ var t = JSON.parse(localStorage.getItem(keys[i]) || "null"); if (t && t.refresh_token && t.access_token) return tokenAuth(t, keys[i]); }catch(e){}
+  }
+  return null;
+}
+function finishOAuth(){
+  var code = getParam("code");
+  if (!code || getParam("state") !== sessionStorage.getItem("hd.oauthState")) return Promise.resolve();
+  sessionStorage.removeItem("hd.oauthState");
+  try{ history.replaceState(null, "", location.pathname); }catch(e){}
+  return xhr("POST", ORIGIN + "/auth/token", {headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:qs({grant_type:"authorization_code", code:code, client_id:OAUTH_CLIENT})})
+    .then(function(txt){
+      var j = JSON.parse(txt); sessionStorage.removeItem("hd.oauthTries");
+      localStorage.setItem("hd.oauth", JSON.stringify({access_token:j.access_token, refresh_token:j.refresh_token, expires:Date.now() + j.expires_in * 1000, clientId:OAUTH_CLIENT}));
+    }, function(){ toast("Home Assistant sign-in didn't finish. Please try again.", 6000); });
+}
+function signInWithHA(){
+  var tries = +(sessionStorage.getItem("hd.oauthTries") || 0);
+  if (tries >= 2){ setStatus("bad", "Not signed in"); toast("Couldn't sign in with Home Assistant. Open Settings to enter a token.", 8000); return; }
+  sessionStorage.setItem("hd.oauthTries", tries + 1);
+  var st = Math.random().toString(36).slice(2); sessionStorage.setItem("hd.oauthState", st);
+  location.href = ORIGIN + "/auth/authorize?" + qs({response_type:"code", client_id:OAUTH_CLIENT, redirect_uri:ORIGIN + location.pathname, state:st});
+}
+var authObj = null;
+function getToken(){
+  if (cfg.token) return Promise.resolve(cfg.token);
+  if (cfg.url && haOrigin(cfg.url) !== ORIGIN) return Promise.resolve("");
+  authObj = hostAuth();
+  var p = Promise.resolve();
+  if (!authObj && servedByHA()) p = finishOAuth().then(function(){ authObj = savedLogin(); if (!authObj){ setStatus("", "Signing in…"); signInWithHA(); throw new Error("redirect"); } });
+  return p.then(function(){
+    if (!authObj) return "";
+    var r = authObj.expired ? authObj.refreshAccessToken() : Promise.resolve();
+    return r.then(function(){ return authObj.accessToken; }, function(){ if (servedByHA() && !hostAuth()){ signInWithHA(); throw new Error("redirect"); } return authObj.accessToken; });
+  });
+}
+
+/* ---------- Home Assistant websocket ---------- */
+var ws = null, msgId = 1, pending = {}, subs = {}, token = "", states = {}, connected = false;
+function send(msg){
+  return new Promise(function(resolve, reject){
+    if (!ws || ws.readyState !== 1) return reject(new Error("Not connected"));
+    var id = msgId++; pending[id] = {resolve:resolve, reject:reject}; msg.id = id;
+    ws.send(JSON.stringify(msg));
+  });
+}
+function connect(){
+  return new Promise(function(resolve, reject){
+    var url = baseUrl().replace(/^http/, "ws") + "/api/websocket";
+    try{ ws = new WebSocket(url); }catch(e){ return reject(e); }
+    ws.onmessage = function(ev){
+      var m = JSON.parse(ev.data);
+      if (m.type === "auth_required") ws.send(JSON.stringify({type:"auth", access_token:token}));
+      else if (m.type === "auth_ok") resolve();
+      else if (m.type === "auth_invalid") reject(new Error("Sign-in was rejected"));
+      else if (m.type === "result"){ var p = pending[m.id]; if (!p) return; delete pending[m.id]; if (m.success) p.resolve(m.result); else p.reject(new Error((m.error && m.error.message) || "Request failed")); }
+      else if (m.type === "event" && subs[m.id]) subs[m.id](m.event);
+    };
+    ws.onerror = function(){ reject(new Error("Could not reach Home Assistant")); };
+    ws.onclose = function(){
+      each(pending, function(k, p){ p.reject(new Error("Connection closed")); }); pending = {};
+      if (connected){ connected = false; setStatus("bad", "Reconnecting…"); setTimeout(start, 5000); }
+    };
+  });
+}
+function callService(domain, service, entity_id, data){
+  return send({type:"call_service", domain:domain, service:service, service_data:data || {}, target:{entity_id:entity_id}})
+    .then(null, function(err){ toast("Couldn't do that: " + err.message); });
+}
+function rest(path){ return xhr("GET", baseUrl() + path, {headers:{Authorization:"Bearer " + token}}).then(JSON.parse); }
+
+function start(){
+  setStatus("", "Connecting…");
+  getToken().then(function(t){
+    token = t;
+    if (!token){ setStatus("bad", "Not set up"); openSettings(); throw new Error("no token"); }
+    return connect();
+  }).then(function(){
+    connected = true; setStatus("ok", "Connected");
+    return send({type:"get_states"});
+  }).then(function(list){
+    states = {}; for (var i = 0; i < list.length; i++) states[list[i].entity_id] = list[i];
+    var id = msgId; subs[id] = onStateChanged;
+    send({type:"subscribe_events", event_type:"state_changed"});
+    return send({type:"frontend/get_system_data", key:"hd_shared"}).then(function(r){ applyShared(r && r.value); }, function(){});
+  }).then(function(){
+    renderAll(); loadWeather(); loadToday();
+    if (current === "photos") startPhotos();
+  }).then(null, function(err){
+    if (err && (err.message === "redirect" || err.message === "no token")) return;
+    setStatus("bad", "Offline"); toast((err && err.message ? err.message : "Couldn't connect") + ". Retrying…", 5000);
+    setTimeout(start, 15000);
+  });
+}
+function applyShared(sh){
+  if (!sh) return;
+  var i;
+  if (sh.hidden) for (i = 0; i < sh.hidden.length; i++) hidden[sh.hidden[i]] = true;
+  if (sh.areas) areaOf = sh.areas;
+  if (sh.savedAt && sh.savedAt > store("sharedAt", 0)){
+    if (sh.favs) favs = sh.favs;
+    if (sh.photoCfg) each(sh.photoCfg, function(k, v){ photoCfg[k] = v; });
+    if (sh.cfg){ if (sh.cfg.calendars) cfg.calendars = sh.cfg.calendars; if (sh.cfg.weather) cfg.weather = sh.cfg.weather; }
+  }
+  if (!photoCfg.haFolder) photoCfg.haFolder = DEFAULT_PHOTO_FOLDER;
+}
+var renderT;
+function onStateChanged(ev){
+  var d = ev.data; if (!d) return;
+  if (d.new_state) states[d.entity_id] = d.new_state; else delete states[d.entity_id];
+  var dom = domainOf(d.entity_id);
+  if (inList(CONTROL, dom)){ clearTimeout(renderT); renderT = setTimeout(renderTiles, 300); }
+}
+
+/* ---------- tiles ---------- */
+var CONTROL = ["light","switch","fan","climate","cover","lock","media_player","scene","script","input_boolean","automation","vacuum"];
+var DOM_LABEL = {light:"Lights", "switch":"Switches", fan:"Fans", climate:"Climate", cover:"Covers", lock:"Locks", media_player:"Media", scene:"Scenes", script:"Scripts", input_boolean:"Toggles", automation:"Automations", vacuum:"Vacuums"};
+var ICON = {light:"💡", "switch":"🔌", fan:"🌀", climate:"❄️", cover:"🪟", lock:"🔒", media_player:"🎵", scene:"🎬", script:"📜", input_boolean:"🔘", automation:"🤖", vacuum:"🧹"};
+var ON_STATES = ["on","open","opening","unlocked","playing","heat","cool","heat_cool","auto","dry","fan_only","cleaning"];
+function isOn(e){ return inList(ON_STATES, e.state); }
+function stateText(e){
+  var d = domainOf(e.entity_id), a = e.attributes || {};
+  if (e.state === "unavailable" || e.state === "unknown") return e.state;
+  if (d === "climate"){
+    var cur = a.current_temperature != null ? a.current_temperature + "° now" : "";
+    return (e.state === "off" ? "Off" : e.state.replace(/_/g, " ") + (a.temperature != null ? " · " + a.temperature + "°" : "")) + (cur ? " · " + cur : "");
+  }
+  if (d === "light" && e.state === "on" && a.brightness) return "On · " + Math.round(a.brightness / 2.55) + "%";
+  if (d === "scene" || d === "script") return "Tap to run";
+  return e.state.charAt(0).toUpperCase() + e.state.slice(1).replace(/_/g, " ");
+}
+function tileHtml(e){
+  var id = e.entity_id, d = domainOf(id), a = e.attributes || {}, ctl = "";
+  if (d === "climate"){
+    ctl = '<button data-act="tdown">−</button><button data-act="tup">+</button><button data-act="power">' + (e.state === "off" ? "On" : "Off") + "</button>";
+  } else if (d === "cover"){
+    ctl = '<button data-act="open_cover">▲</button><button data-act="stop_cover">■</button><button data-act="close_cover">▼</button>';
+  } else if (d === "media_player"){
+    ctl = '<button data-act="media_play_pause">' + (e.state === "playing" ? "❚❚" : "▶") + '</button><button data-act="volume_down">−</button><button data-act="volume_up">+</button>';
+  }
+  var room = areaOf[id] ? " · " + areaOf[id] : "";
+  return '<div class="tile ' + (isOn(e) ? "on " : "") + (e.state === "unavailable" ? "unavail" : "") + '" data-id="' + esc(id) + '"><div>' +
+    '<div class="ic">' + (ICON[d] || "•") + '</div><div class="nm">' + esc(nameOf(e)) + '</div><div class="st">' + esc(stateText(e) + room) + "</div>" +
+    (ctl ? '<div class="row">' + ctl + "</div>" : "") + "</div></div>";
+}
+function tileClick(ev){
+  var t = ev.target, btn = null, tile = null;
+  while (t && t !== ev.currentTarget){ if (!btn && t.getAttribute && t.getAttribute("data-act")) btn = t; if (t.className && /\btile\b/.test(t.className)){ tile = t; break; } t = t.parentNode; }
+  if (!tile) return;
+  var id = tile.getAttribute("data-id"), e = states[id]; if (!e) return;
+  var d = domainOf(id), a = e.attributes || {};
+  if (btn){
+    var act = btn.getAttribute("data-act");
+    if (act === "tup" || act === "tdown"){
+      var step = a.target_temp_step || (a.temperature_unit === "°F" || (a.temperature > 40) ? 1 : 0.5);
+      var cur = a.temperature != null ? a.temperature : 22;
+      callService("climate", "set_temperature", id, {temperature: Math.round((cur + (act === "tup" ? step : -step)) * 10) / 10});
+    } else if (act === "power") callService("climate", e.state === "off" ? "turn_on" : "turn_off", id);
+    else callService(d, act, id);
+    return;
+  }
+  if (e.state === "unavailable") return;
+  if (d === "scene" || d === "script") callService(d, "turn_on", id);
+  else if (d === "lock") callService("lock", e.state === "locked" ? "unlock" : "lock", id);
+  else if (d === "cover") callService("cover", "toggle", id);
+  else if (d === "vacuum") callService("vacuum", e.state === "cleaning" ? "return_to_base" : "start", id);
+  else if (d === "media_player") callService("media_player", "media_play_pause", id);
+  else if (d === "climate") return;
+  else callService(d, "toggle", id);
+}
+function visible(){
+  var out = [];
+  each(states, function(id, e){
+    if (hidden[id] || !inList(CONTROL, domainOf(id))) return;
+    if (e.attributes && (e.attributes.hidden || e.attributes.entity_category)) return;
+    out.push(e);
+  });
+  out.sort(function(a, b){ var x = nameOf(a).toLowerCase(), y = nameOf(b).toLowerCase(); return x < y ? -1 : x > y ? 1 : 0; });
+  return out;
+}
+var devDomain = "light", devRoom = "All", devLimit = 48;
+function renderTiles(){
+  var all = visible(), i, e;
+  // Home: climate + favourites (or lights that are on when there are no favourites yet)
+  var clim = [], fav = [];
+  for (i = 0; i < all.length; i++){ e = all[i]; if (domainOf(e.entity_id) === "climate") clim.push(e); }
+  for (i = 0; i < favs.length; i++) if (states[favs[i]]) fav.push(states[favs[i]]);
+  $("#favTitle").textContent = fav.length ? "Favourites" : "Lights on";
+  if (!fav.length) for (i = 0; i < all.length && fav.length < 24; i++){ e = all[i]; if (domainOf(e.entity_id) === "light" && e.state === "on") fav.push(e); }
+  $("#climate").parentNode.style.display = clim.length ? "" : "none";
+  $("#climate").innerHTML = clim.map(tileHtml).join("");
+  $("#favs").innerHTML = fav.length ? fav.map(tileHtml).join("") : '<div class="empty" style="padding:4px">Nothing here yet. Star devices in the full dashboard to show them here.</div>';
+  // Devices
+  var counts = {}, rooms = {}, list = [];
+  for (i = 0; i < all.length; i++){ e = all[i]; var d = domainOf(e.entity_id); counts[d] = (counts[d] || 0) + 1; }
+  if (!counts[devDomain]) for (i = 0; i < CONTROL.length; i++) if (counts[CONTROL[i]]){ devDomain = CONTROL[i]; break; }
+  $("#domChips").innerHTML = CONTROL.filter(function(d){ return counts[d]; }).map(function(d){
+    return '<button data-dom="' + d + '" class="' + (d === devDomain ? "on" : "") + '">' + DOM_LABEL[d] + " " + counts[d] + "</button>"; }).join("");
+  for (i = 0; i < all.length; i++){ e = all[i]; if (domainOf(e.entity_id) !== devDomain) continue; var r = areaOf[e.entity_id]; if (r) rooms[r] = 1;
+    if (devRoom === "All" || r === devRoom) list.push(e); }
+  var roomNames = Object.keys(rooms).sort();
+  $("#roomChips").style.display = roomNames.length ? "" : "none";
+  $("#roomChips").innerHTML = ["All"].concat(roomNames).map(function(r){ return '<button data-room="' + esc(r) + '" class="' + (r === devRoom ? "on" : "") + '">' + esc(r) + "</button>"; }).join("");
+  $("#devList").innerHTML = list.length ? list.slice(0, devLimit).map(tileHtml).join("") : '<div class="empty" style="padding:4px">Nothing to show.</div>';
+  $("#devMore").style.display = list.length > devLimit ? "block" : "none";
+}
+$("#favs").addEventListener("click", tileClick);
+$("#climate").addEventListener("click", tileClick);
+$("#devList").addEventListener("click", tileClick);
+$("#domChips").addEventListener("click", function(ev){ var d = ev.target.getAttribute("data-dom"); if (!d) return; devDomain = d; devRoom = "All"; devLimit = 48; renderTiles(); });
+$("#roomChips").addEventListener("click", function(ev){ var r = ev.target.getAttribute("data-room"); if (!r) return; devRoom = r; devLimit = 48; renderTiles(); });
+$("#devMore").addEventListener("click", function(){ devLimit += 48; renderTiles(); });
+
+/* ---------- weather ---------- */
+var WX = {"clear-night":"🌙", cloudy:"☁️", fog:"🌫️", hail:"🌨️", lightning:"🌩️", "lightning-rainy":"⛈️", partlycloudy:"⛅", pouring:"🌧️", rainy:"🌦️", snowy:"❄️", "snowy-rainy":"🌨️", sunny:"☀️", windy:"💨", "windy-variant":"💨", exceptional:"⚠️"};
+function loadWeather(){
+  var id = cfg.weather && cfg.weather !== "auto" && states[cfg.weather] ? cfg.weather : null;
+  if (!id) each(states, function(k){ if (!id && domainOf(k) === "weather") id = k; });
+  var el = $("#weather");
+  if (!id){ el.innerHTML = "No weather entity in Home Assistant."; return; }
+  var e = states[id], a = e.attributes || {};
+  el.className = "";
+  el.innerHTML = '<div class="wx-now">' + (WX[e.state] || "🌡️") + " " + esc(Math.round(a.temperature)) + esc(a.temperature_unit || "°") + "</div>" +
+    '<div class="wx-sub">' + esc(e.state.replace(/-/g, " ")) + (a.humidity != null ? " · Humidity " + esc(a.humidity) + "%" : "") + '</div><div class="wx-days" id="wxDays"></div>';
+  send({type:"call_service", domain:"weather", service:"get_forecasts", service_data:{type:"daily"}, target:{entity_id:id}, return_response:true}).then(function(r){
+    var f = r && r.response && r.response[id] && r.response[id].forecast; if (!f || !f.length) return;
+    $("#wxDays").innerHTML = f.slice(0, 5).map(function(x){ var d = new Date(x.datetime);
+      return "<div>" + DAYS[d.getDay()].slice(0, 3) + "<b>" + (WX[x.condition] || "·") + "</b>" + esc(Math.round(x.temperature)) + "°</div>"; }).join("");
+  }, function(){});
+}
+setInterval(function(){ if (connected) loadWeather(); }, 15 * 60000);
+
+/* ---------- today's calendar ---------- */
+function evDate(x){
+  if (!x) return null; if (x.dateTime) return new Date(x.dateTime);
+  var m = String(x.date || x).match(/^(\d{4})-(\d\d)-(\d\d)$/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(x);
+}
+function loadToday(){
+  var cals = []; each(states, function(k){ if (domainOf(k) === "calendar") cals.push(k); });
+  if (cfg.calendars && cfg.calendars.length) cals = cals.filter(function(c){ return inList(cfg.calendars, c); });
+  var el = $("#today");
+  if (!cals.length){ el.innerHTML = "No calendars in Home Assistant."; return; }
+  var s = new Date(); s.setHours(0, 0, 0, 0); var end = new Date(s.getTime() + 2 * 86400000);
+  var all = [], left = cals.length;
+  cals.forEach(function(c){
+    rest("/api/calendars/" + c + "?start=" + encodeURIComponent(s.toISOString()) + "&end=" + encodeURIComponent(end.toISOString()))
+      .then(function(list){ for (var i = 0; i < list.length; i++){ list[i]._cal = nameOf(states[c]); all.push(list[i]); } }, function(){})
+      .then(function(){
+        if (--left) return;
+        all.sort(function(a, b){ return evDate(a.start) - evDate(b.start); });
+        var tomorrow = new Date(s.getTime() + 86400000);
+        el.className = "";
+        el.innerHTML = all.length ? all.slice(0, 8).map(function(x){
+          var d = evDate(x.start), allDay = !(x.start && x.start.dateTime);
+          var when = (d >= tomorrow ? "Tomorrow" : "Today") + (allDay ? " · all day" : " · " + hm(d));
+          return '<div class="ev">' + esc(x.summary || "(no title)") + "<small>" + esc(when + " · " + x._cal) + "</small></div>";
+        }).join("") : '<div class="empty">Nothing scheduled today or tomorrow.</div>';
+      });
+  });
+}
+setInterval(function(){ if (connected) loadToday(); }, 10 * 60000);
+
+/* ---------- cameras (snapshots, refreshed while the tab is open) ---------- */
+function camUrl(e){ var p = e.attributes && e.attributes.entity_picture; return p ? baseUrl() + p + (p.indexOf("?") >= 0 ? "&" : "?") + "t=" + Date.now() : ""; }
+function renderCams(){
+  var cams = []; each(states, function(k, e){ if (domainOf(k) === "camera" && !hidden[k]) cams.push(e); });
+  $("#cams").innerHTML = cams.length ? cams.map(function(e){
+    return '<div class="cam" data-id="' + esc(e.entity_id) + '"><div><img src="' + esc(camUrl(e)) + '" alt=""><span>' + esc(nameOf(e)) + "</span></div></div>"; }).join("")
+    : '<div class="empty">No cameras in Home Assistant.</div>';
+}
+setInterval(function(){
+  if (current === "cams") $$("#cams .cam").forEach(function(c){ var e = states[c.getAttribute("data-id")]; if (e) c.querySelector("img").src = camUrl(e); });
+  if ($("#camBig").style.display === "block"){ var e = states[$("#camBig").getAttribute("data-id")]; if (e) $("#camBigImg").src = camUrl(e); }
+}, 10000);
+$("#cams").addEventListener("click", function(ev){
+  var t = ev.target; while (t && t !== this && !(t.className === "cam")) t = t.parentNode;
+  if (!t || t === this) return; var e = states[t.getAttribute("data-id")]; if (!e) return;
+  $("#camBig").setAttribute("data-id", e.entity_id); $("#camBigImg").src = camUrl(e); $("#camBig").style.display = "block";
+});
+$("#camBig").addEventListener("click", function(){ this.style.display = "none"; });
+
+/* ---------- photo slideshow ---------- */
+var PHOTO_EXT = /\.(jpe?g|png|webp|gif|bmp)$/i;
+var SKIP_DIR = /^(@eaDir|#recycle|#snapshot|\.|\$recycle|thumbs?$|\.thumbnails|cache$|tmp$)/i;
+var photos = [], photoIdx = -1, photoTimer = null, playing = true, front = "A", photosLoading = false, fails = 0;
+function shuffle(l){ l = l.slice(); for (var i = l.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } return l; }
+function crawl(root, max, onFound){
+  var out = [], queue = [{id:root, depth:0}], folders = 0, active = 0;
+  return new Promise(function(resolve){
+    function next(){
+      while (active < 3 && queue.length && out.length < max && folders < 800){
+        var job = queue.shift(); folders++; active++;
+        send({type:"media_source/browse_media", media_content_id:job.id}).then(function(node){
+          var ch = node.children || [];
+          for (var i = 0; i < ch.length; i++){
+            var c = ch[i], t = c.title || "";
+            var img = c.media_class === "image" || /^image\//.test(c.media_content_type || "");
+            if (img && (PHOTO_EXT.test(t) || !/\.[a-z0-9]{2,5}$/i.test(t))) out.push({id:c.media_content_id, title:t.replace(/\.[^.]+$/, "")});
+            else if (c.can_expand && this.depth < 10 && !SKIP_DIR.test(t)) queue.push({id:c.media_content_id, depth:this.depth + 1});
+          }
+          if (onFound) onFound(out);
+        }.bind(job), function(){}).then(function(){ active--; if (!active && (!queue.length || out.length >= max || folders >= 800)) resolve(out.slice(0, max)); else next(); });
+      }
+      if (!active) resolve(out.slice(0, max));
+    }
+    next();
+  });
+}
+function loadPhotos(){
+  if (photosLoading || photos.length) return;
+  photosLoading = true;
+  var cache = store("haPhotoCache", null), early = false;
+  if (cache && cache.folder === photoCfg.haFolder && cache.items && cache.items.length){
+    photos = photoCfg.shuffle ? shuffle(cache.items) : cache.items.slice(); photosLoading = false;
+    $("#phMsg").style.display = "none"; showPhoto(1); return;
+  }
+  $("#phMsg").textContent = "Loading photos from Home Assistant…";
+  crawl(photoCfg.haFolder, 3000, function(found){
+    $("#phMsg").textContent = "Loading photos… " + found.length + " found";
+    if (!early && found.length >= 10){ early = true; photos = shuffle(found); photoIdx = -1; $("#phMsg").style.display = "none"; showPhoto(1); }
+  }).then(function(items){
+    photosLoading = false;
+    if (!items.length){ $("#phMsg").style.display = "block"; $("#phMsg").textContent = "No photos found. Pick a photo folder in the full dashboard (Photos, Sources)."; return; }
+    try{ save("haPhotoCache", {folder:photoCfg.haFolder, ts:Date.now(), items:items}); }catch(e){}
+    photos = photoCfg.shuffle ? shuffle(items) : items; if (!early){ photoIdx = -1; $("#phMsg").style.display = "none"; showPhoto(1); }
+  });
+}
+function schedule(){ clearTimeout(photoTimer); if (playing && current === "photos") photoTimer = setTimeout(function(){ showPhoto(1); }, photoCfg.interval * 1000); }
+function showPhoto(step){
+  if (!photos.length || current !== "photos") return;
+  photoIdx = (photoIdx + step + photos.length) % photos.length;
+  var item = photos[photoIdx], back = front === "A" ? "B" : "A", img = $("#slide" + back), cur = $("#slide" + front);
+  send({type:"media_source/resolve_media", media_content_id:item.id}).then(function(r){
+    var url = /^https?:/.test(r.url) ? r.url : baseUrl() + r.url;
+    img.onload = function(){
+      fails = 0;
+      var box = $("#view-photos"), ratio = img.naturalWidth / img.naturalHeight, screen = box.clientWidth / Math.max(1, box.clientHeight);
+      var fit = photoCfg.fit || Math.abs(Math.log(ratio / screen)) > 0.18;
+      img.className = "slide show" + (fit ? " fit" : ""); cur.className = "slide" + (/\bfit\b/.test(cur.className) ? " fit" : "");
+      front = back;
+    };
+    img.onerror = failPhoto;
+    img.src = url;
+    schedule();
+  }, failPhoto);
+}
+function failPhoto(){
+  clearTimeout(photoTimer);
+  if (++fails >= 8){ $("#phMsg").style.display = "block"; $("#phMsg").textContent = "Photos couldn't be loaded. Trying again soon…"; photoTimer = setTimeout(function(){ fails = 0; showPhoto(1); }, 30000); return; }
+  photoTimer = setTimeout(function(){ showPhoto(1); }, 400);
+}
+function startPhotos(){ tickPhotoClock(); if (!connected) return; if (photos.length){ if (photoIdx < 0) showPhoto(1); else schedule(); } else loadPhotos(); }
+function tickPhotoClock(){ var n = new Date(); $("#phClock").textContent = hm(n); $("#phDate").textContent = longDate(n); }
+var idleT;
+function wake(){ $("#view-photos").className = $("#view-photos").className.replace(/\s*idle/g, ""); clearTimeout(idleT); idleT = setTimeout(function(){ $("#view-photos").className += " idle"; }, 5000); }
+$("#view-photos").addEventListener("touchstart", wake);
+$("#view-photos").addEventListener("mousemove", wake);
+$("#view-photos").addEventListener("click", function(ev){
+  wake();
+  var t = ev.target; while (t && t !== this && !(t.getAttribute && t.getAttribute("data-ph"))) t = t.parentNode;
+  if (!t || t === this) return;
+  var a = t.getAttribute("data-ph");
+  if (a === "prev") showPhoto(-1);
+  else if (a === "next") showPhoto(1);
+  else if (a === "play"){ playing = !playing; $("#phPlay").textContent = playing ? "❚❚" : "▶︎"; if (playing) schedule(); else clearTimeout(photoTimer); }
+  else if (a === "full") toggleFull();
+});
+
+/* Full screen: real Fullscreen API where it exists (prefixed on older iPads); otherwise cover the window,
+   and inside a Home Assistant card stretch the card's iframe over the whole page. */
+var FS_ON = '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+var FS_OFF = '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+var pseudo = null;
+function fsEl(){ return document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement || null; }
+function fsButton(){ var on = !!(fsEl() || pseudo); $("#phFull").innerHTML = on ? FS_OFF : FS_ON; $("#phFull").setAttribute("aria-label", on ? "Exit full screen" : "Full screen"); }
+function pseudoOn(){
+  var v = $("#view-photos"); if (!/\bfs\b/.test(v.className)) v.className += " fs"; pseudo = {frame:null, style:""};
+  try{ var f = window.frameElement; if (f){ pseudo.frame = f; pseudo.style = f.getAttribute("style") || "";
+    f.style.cssText += ";position:fixed!important;top:0!important;left:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;z-index:2147483647!important;border:0!important;background:#000"; } }catch(e){}
+  fsButton(); setTimeout(function(){ if (photoIdx >= 0) schedule(); }, 50);
+}
+function pseudoOff(){
+  if (!pseudo) return; var v = $("#view-photos"); v.className = v.className.replace(/\s*\bfs\b/g, "");
+  try{ if (pseudo.frame) pseudo.frame.setAttribute("style", pseudo.style); }catch(e){}
+  pseudo = null; fsButton();
+}
+function toggleFull(){
+  if (pseudo){ pseudoOff(); return; }
+  if (fsEl()){ var ex = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen; if (ex) ex.call(document); return; }
+  var v = $("#view-photos"), req = v.requestFullscreen || v.webkitRequestFullscreen || v.webkitRequestFullScreen;
+  if (!req){ pseudoOn(); return; }
+  try{ var r = req.call(v); if (r && r.then) r.then(null, function(){ if (!fsEl()) pseudoOn(); }); }catch(e){ pseudoOn(); return; }
+  setTimeout(function(){ if (!fsEl() && !pseudo) pseudoOn(); }, 700);
+}
+document.addEventListener("fullscreenchange", fsButton);
+document.addEventListener("webkitfullscreenchange", fsButton);
+fsButton();
+
+/* ---------- tabs, clock, settings ---------- */
+var current = "home";
+function show(v){
+  if (v === current) return;
+  current = v;
+  $$("#tabs button").forEach(function(b){ b.className = b.getAttribute("data-v") === v ? "on" : ""; });
+  $$(".view").forEach(function(s){ s.className = s.className.replace(/\s*\bon\b/g, "") + (s.id === "view-" + v ? " on" : ""); });
+  if (v === "cams") renderCams();
+  if (v === "photos") startPhotos(); else { clearTimeout(photoTimer); pseudoOff(); }
+  save("liteView", v);
+}
+$("#tabs").addEventListener("click", function(ev){ var v = ev.target.getAttribute("data-v"); if (v) show(v); });
+function renderAll(){ renderTiles(); if (current === "cams") renderCams(); }
+function tick(){ var n = new Date(); $("#clock").textContent = hm(n); $("#date").textContent = longDate(n); if (current === "photos") tickPhotoClock(); }
+tick(); setInterval(tick, 10000);
+function openSettings(){ $("#sUrl").value = cfg.url || ""; $("#sToken").value = cfg.token || ""; $("#settings").style.display = "block"; }
+$("#openSettings").addEventListener("click", openSettings);
+$("#sClose").addEventListener("click", function(){ $("#settings").style.display = "none"; });
+$("#sSave").addEventListener("click", function(){
+  var all = store("cfg", {}) || {};
+  cfg.url = all.url = haOrigin($("#sUrl").value); cfg.token = all.token = $("#sToken").value.replace(/^\s+|\s+$/g, ""); all.demo = false;
+  save("cfg", all); $("#settings").style.display = "none";
+  connected = false; try{ if (ws) ws.close(); }catch(e){} start();
+});
+
+/* ---------- reload when a newer version is on the server ---------- */
+function checkForUpdate(){
+  xhr("GET", location.pathname + "?_check=" + Date.now()).then(function(txt){
+    var m = txt.match(/var APP_VERSION = "([^"]+)"/); if (!m || m[1] === APP_VERSION) return;
+    if (sessionStorage.getItem("hd.liteUpdateTried") === m[1]) return;
+    sessionStorage.setItem("hd.liteUpdateTried", m[1]);
+    toast("Updating to version " + m[1] + "…"); setTimeout(function(){ location.replace(location.pathname + "?v=" + encodeURIComponent(m[1])); }, 800);
+  }, function(){});
+}
+setTimeout(checkForUpdate, 5000); setInterval(checkForUpdate, 30 * 60000);
+
+var startView = getParam("view") || store("liteView", "home");
+start();
+if (startView !== "home" && document.getElementById("view-" + startView)) show(startView);
+})();
+</script>
+</body>
+</html>
