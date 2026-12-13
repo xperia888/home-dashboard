@@ -5,7 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Home">
+<meta name="theme-color" content="#0f1216">
 <title>Home Dashboard</title>
+<script>
+/* Older browsers (iOS 13 and earlier) can't run this page's JavaScript at all, so they get the lite version.
+   Kept ES5 on purpose. Add ?full=1 to the address to skip the switch. */
+(function(){
+  var ok = true;
+  try{ new Function("var a={};a.b||=1;return a?.b??0;"); }catch(e){ ok = false; }
+  if (!ok && !/[?&]full=1/.test(location.search)){ location.replace("lite.html"); return; }
+  // If the page breaks while starting on an older device, offer the lite version instead of a blank screen.
+  var t0 = Date.now();
+  window.addEventListener("error", function(){
+    if (Date.now() - t0 > 15000 || document.getElementById("liteHint")) return;
+    var d = document.createElement("a"); d.id = "liteHint"; d.href = "lite.html";
+    d.textContent = "Something didn't load on this device. Tap to open the lite dashboard.";
+    d.style.cssText = "position:fixed;left:10px;right:10px;bottom:10px;z-index:99999;padding:12px 16px;border-radius:12px;background:#f5a524;color:#111;font:600 15px -apple-system,sans-serif;text-align:center;text-decoration:none";
+    (document.body || document.documentElement).appendChild(d);
+  });
+})();
+</script>
 <style>
 :root{
   --bg:#0f1216; --panel:#171b21; --panel-2:#1e232b; --line:#2a303a;
@@ -293,6 +314,10 @@ main{flex:1;min-height:0;position:relative}
 /* photo frame */
 #view-photos{border-radius:var(--radius);overflow:hidden;background:#000}
 #view-photos:fullscreen{border-radius:0}
+#view-photos:-webkit-full-screen{border-radius:0;width:100%;height:100%}
+/* Full screen without the Fullscreen API (older iPads, or inside a Home Assistant card that blocks it) */
+#view-photos.pseudo-fs{position:fixed;top:0;left:0;right:0;bottom:0;width:auto;height:auto;z-index:9000;border-radius:0}
+.ph-ctl button svg{width:18px;height:18px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .slide{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.6s ease}
 .slide.fit{object-fit:contain}
 .slide.show{opacity:1}
@@ -533,7 +558,7 @@ main{flex:1;min-height:0;position:relative}
           <button data-ph="next" aria-label="Next photo">▶</button>
           <button data-ph="booth" title="Photo booth">📸 Booth</button>
           <button data-ph="sources" title="Photo sources">⚙ Sources</button>
-          <button data-ph="full" aria-label="Full screen">⛶</button>
+          <button data-ph="full" id="phFull" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
         </div>
       </div>
     </section>
@@ -575,6 +600,7 @@ main{flex:1;min-height:0;position:relative}
   <div class="box">
     <h3>Settings <span id="verStamp" style="font-size:12px;font-weight:400;color:var(--muted)"></span></h3>
     <div class="field" id="diagBox" style="background:var(--panel-2);border-radius:10px;padding:8px 10px;font-size:13px"></div>
+    <div class="field"><small>Older iPad or tablet struggling? <a href="lite.html" style="color:var(--accent)">Open the lite dashboard</a> (lights, climate, cameras, calendar and the photo slideshow, built for older browsers).</small></div>
     <div class="field">
       <label for="haUrl">Home Assistant URL</label>
       <input id="haUrl" placeholder="http://homeassistant.local:8123">
@@ -748,7 +774,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.05-5";
+const APP_VERSION = "2026.12.13-1";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -779,6 +805,7 @@ const pad = n => String(n).padStart(2, "0");
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const domainOf = id => id.split(".")[0];
 const nameOf = e => e.attributes?.friendly_name || e.entity_id;
+const clone = o => typeof structuredClone === "function" ? structuredClone(o) : JSON.parse(JSON.stringify(o));
 
 /* ---------- config ---------- */
 const cfg = Object.assign({
@@ -915,14 +942,14 @@ class DemoClient {
     this.areaMap = {}; for (const s of this.states){ const k = s.entity_id.split(".")[1]; if (areaOf[k]) this.areaMap[s.entity_id] = areaOf[k]; }
   }
   async connect(){}
-  async getStates(){ return structuredClone(this.states); }
+  async getStates(){ return clone(this.states); }
   async getConfig(){ return {latitude:51.5, longitude:-0.12, unit_system:{temperature:"°C"}, location_name:"Demo Home"}; }
   async subscribe(_t, cb){ this.cb = cb; }
   async registries(){ return null; }
   _set(id, state, attrs = {}){
     const e = this.states.find(s => s.entity_id === id); if (!e) return;
-    const old = structuredClone(e); e.state = state; Object.assign(e.attributes, attrs); e.last_changed = new Date().toISOString();
-    setTimeout(() => this.cb?.({event_type:"state_changed", data:{entity_id:id, old_state:old, new_state:structuredClone(e)}}), 150);
+    const old = clone(e); e.state = state; Object.assign(e.attributes, attrs); e.last_changed = new Date().toISOString();
+    setTimeout(() => this.cb?.({event_type:"state_changed", data:{entity_id:id, old_state:old, new_state:clone(e)}}), 150);
   }
   async callService(domain, service, ids, data = {}){
     for (const id of [].concat(ids || [])){
@@ -1197,7 +1224,7 @@ function showView(v){
   if (v === "cal") renderCalGrid();
   if (v === "ac" || v === "home") renderAC();
   if (v === "draw") initBoard();
-  if (v === "photos") startPhotos(); else stopPhotos();
+  if (v === "photos") startPhotos(); else { stopPhotos(); exitPseudoFs(); }
 }
 // On phones, notes move from Home into their own tab so nothing has to scroll.
 const phoneMQ = matchMedia("(max-width:640px)");
@@ -2150,18 +2177,57 @@ function tickPhotoClock(){
 setInterval(() => { if (currentView === "photos") tickPhotoClock(); }, 10000);
 // Hide the controls when nobody is touching the frame.
 let phIdleT;
-$("#view-photos").addEventListener("pointermove", () => { $("#view-photos").classList.remove("idle"); clearTimeout(phIdleT); phIdleT = setTimeout(() => $("#view-photos").classList.add("idle"), 4000); });
+for (const evName of ["pointermove", "pointerdown", "touchstart"]) $("#view-photos").addEventListener(evName, () => { $("#view-photos").classList.remove("idle"); clearTimeout(phIdleT); phIdleT = setTimeout(() => $("#view-photos").classList.add("idle"), 4000); }, {passive:true});
 $("#view-photos").addEventListener("click", ev => {
   const b = ev.target.closest("[data-ph]"); if (!b) return;
   switch (b.dataset.ph){
     case "prev": showPhoto(-1); break;
     case "next": showPhoto(1); break;
     case "play": photoPlaying = !photoPlaying; $("#phPlay").textContent = photoPlaying ? "❚❚" : "▶︎"; photoPlaying ? schedulePhoto() : stopPhotos(); break;
-    case "full": document.fullscreenElement ? document.exitFullscreen() : $("#view-photos").requestFullscreen?.(); break;
+    case "full": togglePhotoFullscreen(); break;
     case "sources": openPhotoSources(); break;
     case "booth": openBooth(); break;
   }
 });
+/* ---------- slideshow full screen ----------
+   iPad Safari before iPadOS 16.4 only has the webkit-prefixed Fullscreen API, iPhones have none, and a Home Assistant
+   webpage card's iframe may not allow full screen at all. Try the real thing first, then fill the window ourselves:
+   inside Home Assistant (same address) the card's iframe is stretched over the whole Home Assistant page too. */
+const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+var pseudoFs = null;   // var: showView can run before this line
+function enterPseudoFs(){
+  const v = $("#view-photos"); v.classList.add("pseudo-fs"); pseudoFs = {frame:null, style:""};
+  try{
+    const f = window.frameElement;
+    if (f){ pseudoFs.frame = f; pseudoFs.style = f.getAttribute("style") || "";
+      f.style.cssText += ";position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:2147483647!important;border:0!important;background:#000";
+    }
+  }catch{}
+  updateFsButton();
+}
+function exitPseudoFs(){
+  if (!pseudoFs) return;
+  $("#view-photos").classList.remove("pseudo-fs");
+  try{ if (pseudoFs.frame) pseudoFs.frame.setAttribute("style", pseudoFs.style); }catch{}
+  pseudoFs = null; updateFsButton();
+}
+function updateFsButton(){
+  const on = !!(fsElement() || pseudoFs), b = $("#phFull"); if (!b) return;
+  b.setAttribute("aria-label", on ? "Exit full screen" : "Full screen"); b.title = b.getAttribute("aria-label");
+  b.innerHTML = on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
+                   : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+}
+function togglePhotoFullscreen(){
+  if (pseudoFs){ exitPseudoFs(); return; }
+  if (fsElement()){ (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document); return; }
+  const v = $("#view-photos"), req = v.requestFullscreen || v.webkitRequestFullscreen;
+  if (!req){ enterPseudoFs(); return; }
+  let r; try{ r = req.call(v); }catch{ enterPseudoFs(); return; }
+  if (r && typeof r.catch === "function") r.catch(() => { if (!fsElement()) enterPseudoFs(); });
+  setTimeout(() => { if (!fsElement() && !pseudoFs) enterPseudoFs(); }, 700);   // old webkit gives no promise and may refuse silently
+}
+for (const evName of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(evName, updateFsButton);
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && pseudoFs) exitPseudoFs(); });
 function openPhotoSources(){
   $("#srcHa").checked = photoCfg.ha; $("#srcGoogle").checked = photoCfg.google; $("#srcDevice").checked = photoCfg.device;
   $("#haFolder").value = photoCfg.haFolder; $("#gClientId").value = photoCfg.gClientId;
