@@ -157,6 +157,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 #motionPop .mp-cam div{position:relative;background:#000;border-radius:14px;overflow:hidden;padding-top:56.25%;border:3px solid #ef4444;box-shadow:0 8px 40px rgba(0,0,0,.6)}
 #motionPop img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain}
 #motionPop .mp-tag{position:absolute;left:10px;top:10px;background:#ef4444;color:#fff;font-weight:700;font-size:15px;padding:5px 12px;border-radius:999px;text-shadow:none}
+#motionPop .mp-wait{position:absolute;top:50%;left:0;right:0;margin-top:-10px;color:#fff;font-size:16px;opacity:.8}
 #motionPop .mp-bar{position:absolute;left:0;bottom:0;height:4px;background:#ef4444;width:100%}
 #motionPop .mp-x{margin-top:8px;color:#fff;font-size:14px;opacity:.8}
 @media (max-width:700px){#motionPop.two .mp-cam{width:100%}#motionPop .mp-box{width:94%}}
@@ -240,7 +241,8 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
   <label class="ck"><input type="checkbox" id="mOnlyPh"> Only while the photo slideshow is showing</label>
   <label class="ck"><input type="checkbox" id="mDing"> Play a ding sound</label>
   <small>On iPads, sound works after you've tapped the screen once since the page opened.</small>
-  <label for="mMode">Show</label><select id="mMode"><option value="live">Short live video</option><option value="snap">Snapshot, refreshed every 2 seconds</option></select>
+  <label for="mMode">Show</label><select id="mMode"><option value="frigate">Best shot of the person (Frigate), refreshed</option><option value="snap">Camera snapshot, refreshed every second</option><option value="live">Short live video</option></select>
+  <label for="mDelay">Wait before the first picture (seconds)</label><input id="mDelay" type="number" min="0" max="10" step="0.5">
   <label for="mSecs">Hide after (seconds)</label><input id="mSecs" type="number" min="5" max="120">
   <label for="mMap">Motion sensors (optional)</label><textarea id="mMap" autocapitalize="off" autocorrect="off" placeholder="binary_sensor.frontcam1_person = camera.frontcam1"></textarea>
   <small>Leave empty to find them by name. One per line: sensor = camera (or several cameras, e.g. binary_sensor.front_door = camera.frontcam1 camera.frontcam2).</small>
@@ -258,7 +260,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.13-11";
+var APP_VERSION = "2026.12.13-12";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -626,12 +628,16 @@ $("#camBig").addEventListener("click", function(){ this.style.display = "none"; 
 var MOTION_CAMS = ["frontcam1", "frontcam2"];
 var motionCfg = store("motionCfg", {}) || {};
 if (motionCfg.on == null) motionCfg.on = true;
-if (!motionCfg.mode) motionCfg.mode = "live";
+// "frigate" = Frigate's latest person snapshot (falls back to camera snapshots), "snap" = camera snapshots, "live" = MJPEG.
+// Version 2 of these settings moves everyone to "frigate": live video showed the first frame, before the person was in view.
+if (!motionCfg.mode || (motionCfg.v || 1) < 2) motionCfg.mode = "frigate";
+if (motionCfg.delay == null) motionCfg.delay = 1.5;     // seconds to wait before the first picture, so the person is in it
+motionCfg.v = 2; save("motionCfg", motionCfg);
 if (!motionCfg.secs) motionCfg.secs = 15;
 if (!motionCfg.trigger) motionCfg.trigger = "person";
 if (motionCfg.ding == null) motionCfg.ding = true;
 if (motionCfg.door == null) motionCfg.door = true;     // also pop up both cameras when the front door opens   // "person" = only when a person/human is detected, "motion" = any motion
-var mpActive = {}, mpHideT = null, mpSnapT = null;
+var mpActive = {}, mpHideT = null, mpSnapT = null, mpFirstT = null, mpFirstAt = 0;
 function squash(s){ return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
 function camKey(e){
   var hay = squash(e.entity_id) + " " + squash(nameOf(e));
@@ -761,15 +767,13 @@ function showMotion(cams, why){
     var list = []; each(mpActive, function(k){ list.push(k); }); list.sort(function(x, y){ var a = camKey(states[x] || {entity_id:x}) || x, b = camKey(states[y] || {entity_id:y}) || y; return a < b ? -1 : a > b ? 1 : 0; });
     pop.className = list.length > 1 ? "two" : "";
     $("#mpBox").innerHTML = list.map(function(c){
-      return '<div class="mp-cam"><div><img data-cam="' + esc(c) + '" alt=""><span class="mp-tag">● ' + esc(mpActive[c]) + ' · ' + esc(nameOf(states[c] || {entity_id:c})) + '</span><span class="mp-bar"></span></div></div>';
+      return '<div class="mp-cam"><div><img data-cam="' + esc(c) + '" alt=""><span class="mp-wait">Getting picture…</span><span class="mp-tag">● ' + esc(mpActive[c]) + ' · ' + esc(nameOf(states[c] || {entity_id:c})) + '</span><span class="mp-bar"></span></div></div>';
     }).join("") + '<div class="mp-x">Tap to close</div>';
-    $$("#mpBox img").forEach(function(img){
-      var c = img.getAttribute("data-cam");
-      img.onerror = function(){ if (/camera_proxy_stream/.test(img.src)){ img.onerror = null; img.src = camUrl(states[c] || {entity_id:c}); img.setAttribute("data-snap", "1"); } };
-      img.src = streamUrl(c);
-      if (motionCfg.mode !== "live") img.setAttribute("data-snap", "1");
-    });
     pop.style.display = "block";
+    // Wait a moment before the first picture so the person has walked into view, then refresh every second.
+    var wait = motionCfg.mode === "live" ? 0 : Math.max(0, +motionCfg.delay || 0) * 1000;
+    clearTimeout(mpFirstT); mpFirstAt = Date.now() + wait;
+    mpFirstT = setTimeout(loadPics, wait);
   }
   // Restart the countdown bar and timer on every new motion event.
   var secs = Math.max(5, +motionCfg.secs || 15);
@@ -778,13 +782,38 @@ function showMotion(cams, why){
     b.style.webkitTransition = b.style.transition = "width " + secs + "s linear"; b.style.width = "0%";
   });
   clearInterval(mpSnapT);
-  mpSnapT = setInterval(function(){
-    $$("#mpBox img").forEach(function(img){ if (img.getAttribute("data-snap")){ var e = states[img.getAttribute("data-cam")]; if (e) img.src = camUrl(e); } });
-  }, 2000);
+  mpSnapT = setInterval(function(){ if (Date.now() >= mpFirstAt) loadPics(); }, 1000);
   clearTimeout(mpHideT); mpHideT = setTimeout(hideMotion, secs * 1000);
 }
+/* Frigate makes image.<camera>_person with the best shot of the latest person. */
+function frigateImage(cam){
+  var key = camKey(states[cam] || {entity_id:cam}), best = null;
+  if (!key) return null;
+  each(states, function(id, e){ if (domainOf(id) === "image" && camKey(e) === key && /person/.test(squash(id)) && e.attributes && e.attributes.entity_picture) best = best || e; });
+  return best;
+}
+function picUrl(cam){
+  var e = motionCfg.mode === "frigate" && frigateImage(cam);
+  return camUrl(e || states[cam] || {entity_id:cam});
+}
+function loadPics(){
+  $$("#mpBox img").forEach(function(img){
+    var c = img.getAttribute("data-cam");
+    if (motionCfg.mode === "live" && !img.getAttribute("data-snap")){
+      if (/camera_proxy_stream/.test(img.src)) return;
+      img.onerror = function(){ if (/camera_proxy_stream/.test(img.src)){ img.onerror = null; img.setAttribute("data-snap", "1"); img.src = picUrl(c); } };
+      img.src = streamUrl(c); return;
+    }
+    // Load the next picture off screen and swap it in, so the popup never flashes empty.
+    if (img.getAttribute("data-busy")) return;
+    var next = new Image(); img.setAttribute("data-busy", "1");
+    next.onload = function(){ img.setAttribute("data-busy", ""); if (img.parentNode){ img.src = next.src; var w = img.parentNode.querySelector(".mp-wait"); if (w) w.style.display = "none"; } };
+    next.onerror = function(){ img.setAttribute("data-busy", ""); };
+    next.src = picUrl(c);
+  });
+}
 function hideMotion(){
-  clearTimeout(mpHideT); clearInterval(mpSnapT);
+  clearTimeout(mpHideT); clearInterval(mpSnapT); clearTimeout(mpFirstT); mpFirstAt = 0;
   // Clearing src closes the live MJPEG connection.
   $$("#mpBox img").forEach(function(img){ img.onerror = null; img.src = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="; });
   $("#mpBox").innerHTML = ""; $("#motionPop").style.display = "none"; mpActive = {};
@@ -1292,12 +1321,12 @@ function tick(){ var n = new Date(); $("#clock").textContent = hm(n); $("#date")
 tick(); setInterval(tick, 10000);
 function openSettings(){
   $("#sUrl").value = cfg.url || ""; $("#sToken").value = cfg.token || "";
-  $("#mOn").checked = !!motionCfg.on; $("#mOnlyPh").checked = !!motionCfg.onlyPhotos; $("#mMode").value = motionCfg.mode; $("#mTrig").value = motionCfg.trigger; $("#mDing").checked = !!motionCfg.ding;
+  $("#mOn").checked = !!motionCfg.on; $("#mOnlyPh").checked = !!motionCfg.onlyPhotos; $("#mMode").value = motionCfg.mode; $("#mDelay").value = motionCfg.delay; $("#mTrig").value = motionCfg.trigger; $("#mDing").checked = !!motionCfg.ding;
   $("#mSecs").value = motionCfg.secs; $("#mMap").value = motionCfg.map || ""; $("#mFound").textContent = motionFoundText(); $("#mSeen").textContent = motionSeenText(); $("#mDoor").checked = !!motionCfg.door;
   $("#settings").style.display = "block";
 }
 function readMotionSettings(){
-  motionCfg.on = $("#mOn").checked; motionCfg.onlyPhotos = $("#mOnlyPh").checked; motionCfg.mode = $("#mMode").value; motionCfg.trigger = $("#mTrig").value; motionCfg.ding = $("#mDing").checked; motionCfg.door = $("#mDoor").checked;
+  motionCfg.on = $("#mOn").checked; motionCfg.onlyPhotos = $("#mOnlyPh").checked; motionCfg.mode = $("#mMode").value; var dl = parseFloat($("#mDelay").value); motionCfg.delay = isNaN(dl) ? 1.5 : Math.min(10, Math.max(0, dl)); motionCfg.trigger = $("#mTrig").value; motionCfg.ding = $("#mDing").checked; motionCfg.door = $("#mDoor").checked;
   motionCfg.secs = Math.min(120, Math.max(5, parseInt($("#mSecs").value, 10) || 15)); motionCfg.map = $("#mMap").value;
   save("motionCfg", motionCfg);
 }
