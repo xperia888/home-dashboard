@@ -241,7 +241,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
   <label class="ck"><input type="checkbox" id="mOnlyPh"> Only while the photo slideshow is showing</label>
   <label class="ck"><input type="checkbox" id="mDing"> Play a ding sound</label>
   <small>On iPads, sound works after you've tapped the screen once since the page opened.</small>
-  <label for="mMode">Show</label><select id="mMode"><option value="frigate">Best shot of the person (Frigate), refreshed</option><option value="snap">Camera snapshot, refreshed every second</option><option value="live">Short live video</option></select>
+  <label for="mMode">Show</label><select id="mMode"><option value="frigate">Best shot of the person (Frigate) if new, else camera snapshot</option><option value="snap">Camera snapshot, refreshed every second</option><option value="live">Short live video</option></select>
   <label for="mDelay">Wait before the first picture (seconds)</label><input id="mDelay" type="number" min="0" max="10" step="0.5">
   <label for="mSecs">Hide after (seconds)</label><input id="mSecs" type="number" min="5" max="120">
   <label for="mMap">Motion sensors (optional)</label><textarea id="mMap" autocapitalize="off" autocorrect="off" placeholder="binary_sensor.frontcam1_person = camera.frontcam1"></textarea>
@@ -260,7 +260,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.13-12";
+var APP_VERSION = "2026.12.13-13";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -792,8 +792,24 @@ function frigateImage(cam){
   each(states, function(id, e){ if (domainOf(id) === "image" && camKey(e) === key && /person/.test(squash(id)) && e.attributes && e.attributes.entity_picture) best = best || e; });
   return best;
 }
+/* ISO time to ms. Old Safari can't parse Home Assistant's microseconds, so do it by hand. */
+function isoMs(t){
+  var m = String(t || "").match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.(\d+))?(Z|([+-])(\d\d):?(\d\d))?$/);
+  if (!m) return NaN;
+  var ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6], m[7] ? +(m[7] + "00").slice(0, 3) : 0);
+  if (m[9]) ms -= (m[9] === "-" ? -1 : 1) * (+m[10] * 60 + +m[11]) * 60000;
+  return ms;
+}
+/* Frigate's person picture only counts if it was taken for this visit; otherwise it's the last person
+   Frigate saw (maybe hours ago), so show the camera's own snapshot instead. */
+var FRIGATE_FRESH_MS = 60000;
+function freshFrigate(cam){
+  var e = frigateImage(cam); if (!e) return null;
+  var t = isoMs(e.state); if (isNaN(t)) t = isoMs(e.last_updated || e.last_changed);
+  return !isNaN(t) && Date.now() - t < FRIGATE_FRESH_MS ? e : null;
+}
 function picUrl(cam){
-  var e = motionCfg.mode === "frigate" && frigateImage(cam);
+  var e = motionCfg.mode === "frigate" && freshFrigate(cam);
   return camUrl(e || states[cam] || {entity_id:cam});
 }
 function loadPics(){
