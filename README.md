@@ -101,6 +101,10 @@ The slideshow (in both `index.html` and `lite.html`) has a **🎤 Jarvis** butto
 
 The lite dashboard also has a **Jarvis** tab with the same chat. It uses the same llama.cpp and Home Assistant settings, and the same saved conversation, as the full dashboard.
 
+### Keep listening
+
+Press the mic (in the command bar, the Jarvis tab or the 🎤 Jarvis button on the photo frame) **once** and Jarvis keeps listening: say one thing after another without pressing again. The button turns red and pulses while it's on. Press it again to stop. Jarvis stops listening while he works on a command and while he speaks, so he doesn't hear himself, then listens again. This needs a browser with speech recognition (Chrome, Edge, newer Safari) on an https address. On older iPads the button opens a text box instead, where the keyboard's dictation key works.
+
 ### Jarvis voice
 
 In **Settings → Assistant voice**, **Jarvis** (the default) uses the best British male voice the device has, slightly lower and faster, and the llama.cpp assistant talks like J.A.R.V.I.S. and calls you "sir" (switch to **Friendly** under personality). Press **Preview** to hear it, and adjust pitch and speed.

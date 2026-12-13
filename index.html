@@ -851,7 +851,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.13-9";
+const APP_VERSION = "2026.12.13-10";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -1320,6 +1320,7 @@ function showView(v){
   if (v === "ac" || v === "home") renderAC();
   if (v === "draw") initBoard();
   if (v === "photos") startPhotos(); else { stopPhotos(); exitPseudoFs(); }
+  if (v !== "photos" && live?.on && live.target === "photo") liveStop();
   if (v === "jarvis"){ $("#chat").hidden = true; renderChat(); if (!matchMedia("(pointer:coarse)").matches) setTimeout(() => $("#jvInput").focus(), 50); }
 }
 // On phones, notes move from Home into their own tab so nothing has to scroll.
@@ -2560,7 +2561,7 @@ let audioChain = Promise.resolve(), currentAudio = null;
 /* Browsers (iPads most strictly) only allow speech and audio that a tap started, and the reply arrives seconds later.
    So the first tap unlocks both: a silent utterance, and one shared <audio> element that plays Home Assistant's voice. */
 const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
-let ttsAudio = null, audioUnlocked = false;
+let ttsAudio = null, audioUnlocked = false, ttsPending = 0;
 function unlockAudio(){
   if (audioUnlocked) return; audioUnlocked = true;
   try{ if ("speechSynthesis" in window){ const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } }catch{}
@@ -2572,7 +2573,7 @@ document.addEventListener("touchend", unlockAudio, true);
 document.addEventListener("keydown", unlockAudio, true);
 function stopSpeaking(){
   try{ if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); }catch{}
-  if (currentAudio){ currentAudio.pause(); currentAudio = null; } audioChain = Promise.resolve();
+  if (currentAudio){ currentAudio.pause(); currentAudio = null; } audioChain = Promise.resolve(); ttsPending = 0;
 }
 async function haTtsUrl(entity, text){
   const body = {engine_id:entity, message:text, cache:true};
@@ -2587,13 +2588,16 @@ function speak(text, queue = false){
   const plan = voicePlan();
   if (plan.kind === "ha"){
     const urlP = haTtsUrl(plan.entity, text).catch(err => { console.warn(err); return null; });  // fetch now, play in order
+    ttsPending++;
     audioChain = audioChain.then(async () => {
+      try{
       const url = await urlP; if (!url) return;
       await new Promise(res => {
         const a = ttsAudio ||= new Audio(); currentAudio = a; a.src = url; a.playbackRate = cfg.voiceRate || 1;
         a.onended = a.onerror = res;
         a.play().catch(err => { if (err.name === "NotAllowedError") toast("The browser blocked Jarvis's voice. Tap the screen once, then try again.", 6000); res(); });
       });
+      }finally{ ttsPending = Math.max(0, ttsPending - 1); }
     });
     return;
   }
@@ -2898,7 +2902,7 @@ function phJvRender(){
     (ai && ai.who === "ai" && phTalkQ ? `<div class="bub"><small>${esc(cfg.persona === "friendly" ? "Assistant" : "J.A.R.V.I.S.")}</small>${ai.thinking ? `<span class="dots"><i></i><i></i><i></i></span>` : esc(ai.text || "")}</div>` : "");
 }
 function phJvOpen(){ $("#phJv").hidden = false; clearTimeout(phJvT); }
-function phJvHideLater(ms){ clearTimeout(phJvT); phJvT = setTimeout(() => { if (document.activeElement !== $("#phJvIn")){ $("#phJv").hidden = true; phTalkQ = null; } }, ms); }
+function phJvHideLater(ms){ clearTimeout(phJvT); phJvT = setTimeout(() => { if (live.on && live.target === "photo") return; if (document.activeElement !== $("#phJvIn")){ $("#phJv").hidden = true; phTalkQ = null; } }, ms); }
 async function phAsk(text){
   text = text.trim(); if (!text) return;
   $("#phJvIn").value = ""; $("#phJvIn").blur(); phTalkQ = text; phJvOpen();
@@ -2906,36 +2910,68 @@ async function phAsk(text){
   phJvRender(); phJvOpen(); phJvHideLater(Math.min(60000, 12000 + (chatLog.at(-1)?.text || "").length * 90));
 }
 $("#phTalk").addEventListener("click", ev => {
-  ev.stopPropagation(); stopSpeaking();
-  if (SR && window.isSecureContext){
-    if (phListening){ phRec?.stop(); return; }
-    phRec = new SR(); phRec.lang = cfg.lang; phRec.interimResults = true;
-    phRec.onstart = () => { phListening = true; $("#phTalk").classList.add("on"); $("#phTalk span").textContent = "Listening…"; phTalkQ = "…"; phJvOpen(); $("#phJvLog").innerHTML = `<div class="bub me">…</div>`; };
-    phRec.onresult = e => { const r = e.results[e.results.length - 1]; $("#phJvLog").innerHTML = `<div class="bub me">${esc(r[0].transcript)}</div>`; if (r.isFinal) phAsk(r[0].transcript); };
-    phRec.onend = () => { phListening = false; $("#phTalk").classList.remove("on"); $("#phTalk span").textContent = "Jarvis"; if (phTalkQ === "…") phJvHideLater(5000); };
-    phRec.onerror = () => { phJvOpen(); $("#phJvIn").focus(); };
-    try{ phRec.start(); return; }catch{}
-  }
-  phTalkQ = null; phJvRender(); phJvOpen(); $("#phJvIn").focus();
+  ev.stopPropagation();
+  if (SR && window.isSecureContext){ liveToggle("photo"); return; }
+  stopSpeaking(); phTalkQ = null; phJvRender(); phJvOpen(); $("#phJvIn").focus();
 });
 $("#phJvForm").addEventListener("submit", ev => { ev.preventDefault(); phAsk($("#phJvIn").value); });
-$("#phJvX").addEventListener("click", ev => { ev.stopPropagation(); $("#phJv").hidden = true; phTalkQ = null; stopSpeaking(); });
+$("#phJvX").addEventListener("click", ev => { ev.stopPropagation(); if (live.on) liveStop(); $("#phJv").hidden = true; phTalkQ = null; stopSpeaking(); });
 $("#phJv").addEventListener("click", ev => { ev.stopPropagation(); clearTimeout(phJvT); });
 let rec = null, listening = false;
-$("#micBtn").addEventListener("click", () => {
-  if (!SR){ toast("Voice input isn't supported in this browser. Try Chrome, Edge or Safari, or type the command."); $("#voiceInput").focus(); return; }
-  if (!window.isSecureContext){ toast("The browser only allows the microphone on https:// or localhost. Type the command instead, or open the dashboard over https."); return; }
-  if (listening){ rec?.stop(); return; }
-  rec = new SR(); rec.lang = cfg.lang; rec.interimResults = true; rec.maxAlternatives = 1;
-  rec.onstart = () => { listening = true; $("#micBtn").classList.add("listening"); $("#jvMic").classList.add("listening"); $("#voiceInput").placeholder = "Listening…"; };
-  rec.onresult = ev => {
-    const r = ev.results[ev.results.length - 1]; $("#voiceInput").value = r[0].transcript; if (currentView === "jarvis"){ $("#jvInput").value = r[0].transcript; jvResize(); }
-    if (r.isFinal) handleCommand(r[0].transcript, true);
+/* Live listening: press the mic once and Jarvis keeps listening, command after command, until it's pressed again.
+   Recognition is paused while a command runs and while Jarvis speaks, so he never hears his own voice. */
+var live = {on:false, rec:null, target:"bar", busy:false, errs:0};   // var: showView can run before this line
+function isSpeaking(){
+  try{ if (speechSynthesis.speaking || speechSynthesis.pending) return true; }catch{}
+  return ttsPending > 0 || !!(currentAudio && !currentAudio.paused && !currentAudio.ended);
+}
+function liveUi(heard){
+  const on = live.on, hearing = on && !!live.rec && !live.busy;
+  for (const id of ["#micBtn", "#jvMic"]){ $(id).classList.toggle("listening", on && live.target === "bar"); $(id).title = on ? "Listening: tap to stop" : "Voice control: tap once to keep listening"; }
+  $("#voiceInput").placeholder = on && live.target === "bar" ? (live.busy ? "Working… (still listening after)" : "Listening… tap the mic to stop") : 'Try "turn off the kitchen lights"';
+  const pt = $("#phTalk"); pt.classList.toggle("on", on && live.target === "photo");
+  $("#phTalk span").textContent = on && live.target === "photo" ? (hearing ? "Listening · tap to stop" : "Jarvis is answering…") : "Jarvis";
+  if (heard != null && live.target === "photo"){ phJvOpen(); $("#phJvLog").innerHTML = `<div class="bub me">${esc(heard || "…")}</div>`; }
+  if (heard != null && live.target === "bar"){ $("#voiceInput").value = heard; if (currentView === "jarvis"){ $("#jvInput").value = heard; jvResize(); } }
+}
+function liveStop(){
+  live.on = false; const r = live.rec; live.rec = null; try{ r?.abort(); }catch{}
+  liveUi(); if (phTalkQ === "…") phJvHideLater(3000);
+}
+function liveToggle(target){
+  if (live.on && live.target === target){ liveStop(); return; }
+  if (!SR){ toast("Voice input isn't supported in this browser. Try Chrome, Edge or Safari, or type the command."); return false; }
+  if (!window.isSecureContext){ toast("The browser only allows the microphone on https:// or localhost. Type the command instead, or open the dashboard over https."); return false; }
+  if (live.on) liveStop();
+  stopSpeaking(); live.on = true; live.target = target; live.errs = 0; liveListen(); liveUi(target === "photo" ? "…" : null);
+  return true;
+}
+function liveListen(){
+  if (!live.on || live.rec) return;
+  if (live.busy || isSpeaking()){ setTimeout(liveListen, 300); return; }
+  const r = new SR(); live.rec = r;
+  r.lang = cfg.lang; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  r.onstart = () => { live.errs = 0; liveUi(); };
+  r.onresult = ev => {
+    const res = ev.results[ev.results.length - 1], t = res[0].transcript.trim();
+    if (live.rec !== r) return;
+    liveUi(t);
+    if (!res.isFinal || !t) return;
+    // Stop listening while the command runs and Jarvis answers, then listen again.
+    live.busy = true; live.rec = null; try{ r.abort(); }catch{}
+    liveUi();
+    const job = live.target === "photo" ? phAsk(t) : handleCommand(t, true);
+    Promise.resolve(job).catch(() => {}).finally(() => { live.busy = false; liveUi(); setTimeout(liveListen, 400); });
   };
-  rec.onerror = ev => toast(ev.error === "not-allowed" ? "Microphone permission was denied." : "Voice error: " + ev.error);
-  rec.onend = () => { listening = false; $("#micBtn").classList.remove("listening"); $("#jvMic").classList.remove("listening"); $("#voiceInput").placeholder = 'Try "turn off the kitchen lights"'; };
-  rec.start();
-});
+  r.onerror = ev => {
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed"){ toast("Microphone permission was denied."); liveStop(); return; }
+    if (ev.error !== "no-speech" && ev.error !== "aborted") live.errs++;
+    if (live.errs >= 5){ toast("Voice error: " + ev.error + ". Stopped listening."); liveStop(); }
+  };
+  r.onend = () => { if (live.rec === r){ live.rec = null; if (live.on && !live.busy) setTimeout(liveListen, 250 + live.errs * 700); } liveUi(); };
+  try{ r.start(); }catch{ live.rec = null; setTimeout(liveListen, 1000); }
+}
+$("#micBtn").addEventListener("click", () => { if (liveToggle("bar") === false) $("#voiceInput").focus(); });
 
 /* ---------- "Hey Jarvis" hands-free voice ----------
    The microphone is streamed to Home Assistant's own Assist pipeline (the preferred one, "Jarvis"):
