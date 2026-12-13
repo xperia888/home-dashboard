@@ -35,6 +35,20 @@ Until you connect it, the dashboard runs on **demo data**, so you can try everyt
 
 To show it in the Home Assistant sidebar, go to **Settings → Dashboards → Add dashboard → Webpage** and enter `/local/dashboard/index.html`. Use this relative address rather than `http://<ip>:8123/...`: it then works both at home and through your https domain (a secure page can't embed an http one). Shown inside Home Assistant this way, the dashboard signs in with your Home Assistant session, so it doesn't ask you to sign in at all. After updating `index.html`, add `?v=<anything new>` to that address so browsers don't keep the old copy.
 
+## Older iPads and tablets (lite version)
+
+`lite.html` is a lighter dashboard for older devices (iOS 9 and later): Home (weather, today's calendar, climate, favourites),
+Devices, Cameras (snapshots) and the photo slideshow with full screen. It is plain ES5 JavaScript with simple CSS.
+
+- Copy `lite.html` next to `index.html` in `/config/www/dashboard/` and open `/local/dashboard/lite.html`.
+- It signs in the same way as the main page and reuses the favourites, photo folder and shared settings already saved.
+- Browsers that can't run the main page (iOS 13 and earlier) are sent to the lite page automatically. Add `?full=1` to skip that.
+- No Home Assistant app on the device? Open `https://<your HA address>/local/dashboard/lite.html` (or `index.html`) in Safari,
+  sign in, then Share → Add to Home Screen. It then opens full screen like an app.
+
+The slideshow's full screen button uses the Fullscreen API where the device has it (prefixed on older iPads) and otherwise
+fills the window itself. Inside a Home Assistant webpage card it stretches the card over the whole Home Assistant page.
+
 ## Updating and checking your version
 
 The version number shows under the date in the top-left corner (for example `v2026.12.03-7`), and again at the top of Settings. It changes with every update.
