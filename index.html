@@ -851,7 +851,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.13-7";
+const APP_VERSION = "2026.12.13-9";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());

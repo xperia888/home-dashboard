@@ -233,12 +233,15 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
   <label for="sToken">Long-lived access token</label><input id="sToken" type="password" autocapitalize="off" autocorrect="off">
   <small>Only needed when this page isn't served by Home Assistant.</small>
   <hr><b>Front camera motion</b>
-  <label class="ck"><input type="checkbox" id="mOn"> Pop up the camera when frontcam1 or frontcam2 sees motion</label>
+  <label class="ck"><input type="checkbox" id="mOn"> Pop up the camera when frontcam1 or frontcam2 sees someone</label>
+  <label for="mTrig">Trigger on</label><select id="mTrig"><option value="person">A person (human) is detected</option><option value="motion">Any motion</option></select>
   <label class="ck"><input type="checkbox" id="mOnlyPh"> Only while the photo slideshow is showing</label>
+  <label class="ck"><input type="checkbox" id="mDing"> Play a ding sound</label>
+  <small>On iPads, sound works after you've tapped the screen once since the page opened.</small>
   <label for="mMode">Show</label><select id="mMode"><option value="live">Short live video</option><option value="snap">Snapshot, refreshed every 2 seconds</option></select>
   <label for="mSecs">Hide after (seconds)</label><input id="mSecs" type="number" min="5" max="120">
-  <label for="mMap">Motion sensors (optional)</label><textarea id="mMap" autocapitalize="off" autocorrect="off" placeholder="binary_sensor.frontcam1_motion = camera.frontcam1"></textarea>
-  <small>Leave empty to find them by name. One per line: motion sensor = camera.</small>
+  <label for="mMap">Motion sensors (optional)</label><textarea id="mMap" autocapitalize="off" autocorrect="off" placeholder="binary_sensor.frontcam1_person = camera.frontcam1"></textarea>
+  <small>Leave empty to find them by name. One per line: detection sensor = camera.</small>
   <small id="mFound"></small>
   <button class="btn" id="mTest" type="button">Test popup</button>
   <hr>
@@ -251,7 +254,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.13-7";
+var APP_VERSION = "2026.12.13-9";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -437,7 +440,7 @@ function onStateChanged(ev){
   var d = ev.data; if (!d) return;
   if (d.new_state) states[d.entity_id] = d.new_state; else delete states[d.entity_id];
   var dom = domainOf(d.entity_id);
-  if (dom === "binary_sensor") motionCheck(d);
+  if (dom === "binary_sensor" || dom === "sensor") motionCheck(d);
   if (inList(CONTROL, dom)){ clearTimeout(renderT); renderT = setTimeout(renderTiles, 300); }
 }
 
@@ -614,13 +617,15 @@ $("#cams").addEventListener("click", function(ev){
 $("#camBig").addEventListener("click", function(){ this.style.display = "none"; });
 
 /* ---------- front camera motion popup ----------
-   When a motion sensor for frontcam1 / frontcam2 turns on, show that camera over everything (inside the
+   When a person-detection (or, if chosen, motion) sensor for frontcam1 / frontcam2 turns on, show that camera over everything (inside the
    slideshow when it is full screen) and hide it again after motionCfg.secs seconds. */
 var MOTION_CAMS = ["frontcam1", "frontcam2"];
 var motionCfg = store("motionCfg", {}) || {};
 if (motionCfg.on == null) motionCfg.on = true;
 if (!motionCfg.mode) motionCfg.mode = "live";
 if (!motionCfg.secs) motionCfg.secs = 15;
+if (!motionCfg.trigger) motionCfg.trigger = "person";
+if (motionCfg.ding == null) motionCfg.ding = true;   // "person" = only when a person/human is detected, "motion" = any motion
 var mpActive = {}, mpHideT = null, mpSnapT = null;
 function squash(s){ return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
 function camKey(e){
@@ -651,18 +656,22 @@ function motionMap(){
   }
   if (any) return map;
   each(states, function(id, e){
-    if (domainOf(id) !== "binary_sensor") return;
+    var dom = domainOf(id); if (dom !== "binary_sensor" && dom !== "sensor") return;
     var key = camKey(e); if (!key) return;
     var dc = (e.attributes && e.attributes.device_class) || "", sid = squash(id + " " + nameOf(e));
-    if (dc === "motion" || dc === "occupancy" || /motion|person|people|human|vehicle|animal|pet|visitor/.test(sid)){
-      var cam = findCamera(key); if (cam) map[id] = cam;
-    }
+    var person = /person|people|human|pedestrian/.test(sid);
+    // Person / human detection: Reolink "_person", UniFi "_person_detected", Frigate "_person_occupancy"
+    // or the "_person_count" sensor, Hikvision/Dahua/Tapo "human" / "people" sensors.
+    var ok = dom === "sensor" ? person && /count|detected/.test(sid)
+      : motionCfg.trigger === "motion" ? (person || dc === "motion" || dc === "occupancy" || /motion/.test(sid))
+      : person;
+    if (ok){ var cam = findCamera(key); if (cam) map[id] = cam; }
   });
   return map;
 }
+function detected(st){ return !!st && (st.state === "on" || (/^\d+$/.test(st.state) && +st.state > 0)); }
 function motionCheck(d){
-  if (!motionCfg.on || !d.new_state || d.new_state.state !== "on") return;
-  if (d.old_state && d.old_state.state === "on") return;
+  if (!motionCfg.on || !detected(d.new_state) || detected(d.old_state)) return;
   var cam = motionMap()[d.entity_id]; if (!cam) return;
   if (motionCfg.onlyPhotos && current !== "photos") return;
   showMotion([cam]);
@@ -672,9 +681,57 @@ function streamUrl(cam){
   if (motionCfg.mode !== "live" || !tok) return camUrl(e || {entity_id:cam});
   return baseUrl() + "/api/camera_proxy_stream/" + cam + "?token=" + encodeURIComponent(tok);
 }
+/* Ding: Web Audio (webkitAudioContext on old iPads). iOS only allows sound after a tap, so the first
+   touch anywhere unlocks it. Falls back to an <audio> element playing a WAV made here. */
+var dingCtx = null, dingEl = null, dingUnlocked = false;
+function dingWav(){
+  var rate = 22050, n = Math.floor(rate * 0.9), bytes = [], i;
+  function u32(v){ bytes.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255); }
+  function str(t){ for (var k = 0; k < t.length; k++) bytes.push(t.charCodeAt(k)); }
+  str("RIFF"); u32(36 + n * 2); str("WAVEfmt "); u32(16); bytes.push(1, 0, 1, 0); u32(rate); u32(rate * 2); bytes.push(2, 0, 16, 0); str("data"); u32(n * 2);
+  for (i = 0; i < n; i++){
+    var t = i / rate, v = Math.sin(2 * Math.PI * 1319 * t) * Math.exp(-t * 7) * (t < 0.45 ? 1 : 0);
+    if (t >= 0.18) v += Math.sin(2 * Math.PI * 988 * (t - 0.18)) * Math.exp(-(t - 0.18) * 5);
+    var x = Math.max(-32767, Math.min(32767, Math.round(v * 0.45 * 32767)));
+    bytes.push(x & 255, (x >> 8) & 255);
+  }
+  var bin = ""; for (i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return "data:audio/wav;base64," + btoa(bin);
+}
+function unlockDing(){
+  if (dingUnlocked) return;
+  try{
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (AC){
+      if (!dingCtx) dingCtx = new AC();
+      var b = dingCtx.createBuffer(1, 1, 22050), src = dingCtx.createBufferSource();
+      src.buffer = b; src.connect(dingCtx.destination); if (src.start) src.start(0); else src.noteOn(0);
+      if (dingCtx.resume) dingCtx.resume();
+    } else {
+      if (!dingEl){ dingEl = new Audio(dingWav()); }
+      dingEl.volume = 0; var pr = dingEl.play(); if (pr && pr.then) pr.then(function(){ dingEl.pause(); dingEl.currentTime = 0; dingEl.volume = 1; }, function(){});
+    }
+    dingUnlocked = true;
+  }catch(e){}
+}
+function tone(freq, at, dur){
+  var o = dingCtx.createOscillator(), g = dingCtx.createGain(), t0 = dingCtx.currentTime + at;
+  o.type = "sine"; o.frequency.value = freq; o.connect(g); g.connect(dingCtx.destination);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.6, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  if (o.start){ o.start(t0); o.stop(t0 + dur + 0.05); } else { o.noteOn(t0); o.noteOff(t0 + dur + 0.05); }
+}
+function playDing(){
+  if (!motionCfg.ding) return;
+  try{
+    if (dingCtx){ if (dingCtx.resume) dingCtx.resume(); tone(1319, 0, 0.5); tone(988, 0.18, 0.9); return; }
+    if (!dingEl) dingEl = new Audio(dingWav());
+    dingEl.volume = 1; dingEl.currentTime = 0; var pr = dingEl.play(); if (pr && pr.then) pr.then(null, function(){});
+  }catch(e){}
+}
 function showMotion(cams){
-  var pop = $("#motionPop"), i, changed = false;
-  for (i = 0; i < cams.length; i++) if (!mpActive[cams[i]]){ mpActive[cams[i]] = true; changed = true; }
+  var pop = $("#motionPop"), i, changed = false, fresh = false;
+  for (i = 0; i < cams.length; i++) if (!mpActive[cams[i]]){ mpActive[cams[i]] = true; changed = true; fresh = true; }
+  if (fresh) playDing();
   // Inside a full screen slideshow only the slideshow is visible, so the popup goes in there.
   var host = current === "photos" ? $("#view-photos") : document.body;
   if (pop.parentNode !== host){ host.appendChild(pop); changed = true; }
@@ -682,7 +739,7 @@ function showMotion(cams){
     var list = []; each(mpActive, function(k){ list.push(k); }); list.sort(function(x, y){ var a = camKey(states[x] || {entity_id:x}) || x, b = camKey(states[y] || {entity_id:y}) || y; return a < b ? -1 : a > b ? 1 : 0; });
     pop.className = list.length > 1 ? "two" : "";
     $("#mpBox").innerHTML = list.map(function(c){
-      return '<div class="mp-cam"><div><img data-cam="' + esc(c) + '" alt=""><span class="mp-tag">● Motion · ' + esc(nameOf(states[c] || {entity_id:c})) + '</span><span class="mp-bar"></span></div></div>';
+      return '<div class="mp-cam"><div><img data-cam="' + esc(c) + '" alt=""><span class="mp-tag">● ' + (motionCfg.trigger === "motion" ? "Motion" : "Person") + ' · ' + esc(nameOf(states[c] || {entity_id:c})) + '</span><span class="mp-bar"></span></div></div>';
     }).join("") + '<div class="mp-x">Tap to close</div>';
     $$("#mpBox img").forEach(function(img){
       var c = img.getAttribute("data-cam");
@@ -714,7 +771,9 @@ $("#motionPop").addEventListener("click", function(ev){ ev.stopPropagation(); hi
 function motionFoundText(){
   if (!connected) return "Not connected yet.";
   var map = motionMap(), out = []; each(map, function(s, c){ out.push(s + " → " + c); });
-  return out.length ? "Watching: " + out.join(", ") : "No motion sensors found for " + MOTION_CAMS.join(" / ") + ". Add them above.";
+  var missing = []; for (var i = 0; i < MOTION_CAMS.length; i++){ var hit = false; each(map, function(s, c){ if (camKey(states[c] || {entity_id:c}) === MOTION_CAMS[i]) hit = true; }); if (!hit) missing.push(MOTION_CAMS[i]); }
+  var what = motionCfg.trigger === "motion" ? "motion" : "person (human) detection";
+  return (out.length ? "Watching: " + out.join(", ") + ". " : "") + (missing.length ? "No " + what + " sensor found for " + missing.join(" / ") + ". Turn on person detection for that camera in Home Assistant, or add the sensor above." : "");
 }
 
 /* ---------- photo slideshow ---------- */
@@ -988,8 +1047,10 @@ function unlockAudio(){
   try{ ttsAudio = ttsAudio || new Audio(); ttsAudio.src = SILENT_WAV; var pr = ttsAudio.play(); if (pr && pr["catch"]) pr["catch"](function(){}); }catch(e){}
   loadVoices();
 }
-document.addEventListener("touchend", unlockAudio, true);
-document.addEventListener("click", unlockAudio, true);
+// One first-tap unlock for every sound: the motion ding (Web Audio), speech, and the shared voice <audio>.
+function unlockAll(){ unlockDing(); unlockAudio(); }
+document.addEventListener("touchend", unlockAll, true);
+document.addEventListener("click", unlockAll, true);
 function pickVoice(){
   if (cfg.persona === "friendly") return null;
   var i, gb = [];
@@ -1161,15 +1222,16 @@ function tick(){ var n = new Date(); $("#clock").textContent = hm(n); $("#date")
 tick(); setInterval(tick, 10000);
 function openSettings(){
   $("#sUrl").value = cfg.url || ""; $("#sToken").value = cfg.token || "";
-  $("#mOn").checked = !!motionCfg.on; $("#mOnlyPh").checked = !!motionCfg.onlyPhotos; $("#mMode").value = motionCfg.mode;
+  $("#mOn").checked = !!motionCfg.on; $("#mOnlyPh").checked = !!motionCfg.onlyPhotos; $("#mMode").value = motionCfg.mode; $("#mTrig").value = motionCfg.trigger; $("#mDing").checked = !!motionCfg.ding;
   $("#mSecs").value = motionCfg.secs; $("#mMap").value = motionCfg.map || ""; $("#mFound").textContent = motionFoundText();
   $("#settings").style.display = "block";
 }
 function readMotionSettings(){
-  motionCfg.on = $("#mOn").checked; motionCfg.onlyPhotos = $("#mOnlyPh").checked; motionCfg.mode = $("#mMode").value;
+  motionCfg.on = $("#mOn").checked; motionCfg.onlyPhotos = $("#mOnlyPh").checked; motionCfg.mode = $("#mMode").value; motionCfg.trigger = $("#mTrig").value; motionCfg.ding = $("#mDing").checked;
   motionCfg.secs = Math.min(120, Math.max(5, parseInt($("#mSecs").value, 10) || 15)); motionCfg.map = $("#mMap").value;
   save("motionCfg", motionCfg);
 }
+$("#mTrig").addEventListener("change", function(){ readMotionSettings(); $("#mFound").textContent = motionFoundText(); });
 $("#mMap").addEventListener("change", function(){ readMotionSettings(); $("#mFound").textContent = motionFoundText(); });
 $("#mTest").addEventListener("click", function(){
   readMotionSettings();
