@@ -851,7 +851,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.13-5";
+const APP_VERSION = "2026.12.13-9";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -2557,7 +2557,23 @@ function voicePlan(){
   return {kind:"browser", voice:browserVoices.find(x => x.name === v) || null};
 }
 let audioChain = Promise.resolve(), currentAudio = null;
-function stopSpeaking(){ try{ speechSynthesis.cancel(); }catch{} if (currentAudio){ currentAudio.pause(); currentAudio = null; } audioChain = Promise.resolve(); }
+/* Browsers (iPads most strictly) only allow speech and audio that a tap started, and the reply arrives seconds later.
+   So the first tap unlocks both: a silent utterance, and one shared <audio> element that plays Home Assistant's voice. */
+const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+let ttsAudio = null, audioUnlocked = false;
+function unlockAudio(){
+  if (audioUnlocked) return; audioUnlocked = true;
+  try{ if ("speechSynthesis" in window){ const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } }catch{}
+  try{ ttsAudio ||= new Audio(); ttsAudio.src = SILENT_WAV; ttsAudio.play().catch(() => {}); }catch{}
+  loadVoices();
+}
+document.addEventListener("pointerdown", unlockAudio, true);
+document.addEventListener("touchend", unlockAudio, true);
+document.addEventListener("keydown", unlockAudio, true);
+function stopSpeaking(){
+  try{ if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); }catch{}
+  if (currentAudio){ currentAudio.pause(); currentAudio = null; } audioChain = Promise.resolve();
+}
 async function haTtsUrl(entity, text){
   const body = {engine_id:entity, message:text, cache:true};
   if (/piper/i.test(entity) && cfg.haTtsVoice) body.options = {voice:cfg.haTtsVoice};
@@ -2573,16 +2589,32 @@ function speak(text, queue = false){
     const urlP = haTtsUrl(plan.entity, text).catch(err => { console.warn(err); return null; });  // fetch now, play in order
     audioChain = audioChain.then(async () => {
       const url = await urlP; if (!url) return;
-      await new Promise(res => { const a = new Audio(url); currentAudio = a; a.playbackRate = cfg.voiceRate || 1; a.onended = a.onerror = res; a.play().catch(res); });
+      await new Promise(res => {
+        const a = ttsAudio ||= new Audio(); currentAudio = a; a.src = url; a.playbackRate = cfg.voiceRate || 1;
+        a.onended = a.onerror = res;
+        a.play().catch(err => { if (err.name === "NotAllowedError") toast("The browser blocked Jarvis's voice. Tap the screen once, then try again.", 6000); res(); });
+      });
     });
     return;
   }
   if (!("speechSynthesis" in window)) return;
-  const u = new SpeechSynthesisUtterance(text);
-  if (plan.voice){ u.voice = plan.voice; u.lang = plan.voice.lang; } else u.lang = plan.jarvis ? "en-GB" : cfg.lang;
-  u.pitch = cfg.voicePitch ?? (plan.jarvis ? .8 : 1);
-  u.rate = cfg.voiceRate ?? (plan.jarvis ? 1.05 : 1);
-  speechSynthesis.speak(u);
+  if (!browserVoices.length) loadVoices();
+  // Short pieces (Chrome stops a long utterance after about 15 s), and a short pause after cancel(),
+  // because Safari drops an utterance queued right after it.
+  const chunks = []; let cur = "";
+  for (const part of text.match(/[^.!?\n]+[.!?]*\s*/g) || [text]){ if ((cur + part).length > 180 && cur){ chunks.push(cur); cur = ""; } cur += part; }
+  if (cur) chunks.push(cur);
+  const go = () => {
+    for (const c of chunks){
+      const u = new SpeechSynthesisUtterance(c);
+      if (plan.voice){ try{ u.voice = plan.voice; }catch{} u.lang = plan.voice.lang; } else u.lang = plan.jarvis ? "en-GB" : cfg.lang;
+      u.pitch = cfg.voicePitch ?? (plan.jarvis ? .8 : 1);
+      u.rate = cfg.voiceRate ?? (plan.jarvis ? 1.05 : 1);
+      speechSynthesis.speak(u);
+    }
+    try{ if (speechSynthesis.paused) speechSynthesis.resume(); }catch{}
+  };
+  if (queue && speechSynthesis.speaking) go(); else setTimeout(go, 60);
 }
 function fillVoiceSelect(){
   const sel = $("#voicePick"); if (!sel) return;
@@ -3082,7 +3114,7 @@ async function wakeRunEnded(){
   if (wakeSt.playUrl && wakeSt.on){
     setWakeUi("speaking");
     const url = wakeSt.playUrl; wakeSt.playUrl = null;
-    await new Promise(res => { const a = new Audio(url); currentAudio = a; a.onended = a.onerror = res; a.play().catch(res); });
+    await new Promise(res => { const a = ttsAudio ||= new Audio(); currentAudio = a; a.src = url; a.playbackRate = 1; a.onended = a.onerror = res; a.play().catch(res); });
   }
   if (!wakeSt.on) return;
   if (quiet){ wakeSt.retry = 0; setWakeUi("on"); setTimeout(wakeListen, 250); return; }

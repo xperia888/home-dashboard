@@ -245,6 +245,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
   <small id="mFound"></small>
   <button class="btn" id="mTest" type="button">Test popup</button>
   <hr>
+  <label>Jarvis voice</label><button class="btn" id="sVoice" type="button" style="margin-top:0">🔊 Test voice</button> <small id="sVoiceInfo"></small>
   <button class="btn pri" id="sSave">Save &amp; connect</button><button class="btn" id="sClose">Close</button><a class="btn" href="index.html?full=1">Full dashboard</a>
 </div></div>
 <div id="toast"><span></span></div>
@@ -253,7 +254,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.13-8";
+var APP_VERSION = "2026.12.13-9";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -713,8 +714,6 @@ function unlockDing(){
     dingUnlocked = true;
   }catch(e){}
 }
-document.addEventListener("touchend", unlockDing, true);
-document.addEventListener("click", unlockDing, true);
 function tone(freq, at, dur){
   var o = dingCtx.createOscillator(), g = dingCtx.createGain(), t0 = dingCtx.currentTime + at;
   o.type = "sine"; o.frequency.value = freq; o.connect(g); g.connect(dingCtx.destination);
@@ -1036,15 +1035,88 @@ function askLlm(text){
 }
 /* speech: only where the browser has it */
 var speakForce = false, synth = window.speechSynthesis || null, Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
-function speak(text){
-  if (!synth || !(cfg.chatSpeak || speakForce) || !window.SpeechSynthesisUtterance) return;
-  try{
-    synth.cancel(); var u = new SpeechSynthesisUtterance(text), vs = synth.getVoices ? synth.getVoices() : [], pick = null;
-    for (var i = 0; i < vs.length && cfg.persona !== "friendly"; i++) if (/en[-_]GB/i.test(vs[i].lang) && /daniel|arthur|male|george|oliver/i.test(vs[i].name)){ pick = vs[i]; break; }
-    for (i = 0; !pick && i < vs.length && cfg.persona !== "friendly"; i++) if (/en[-_]GB/i.test(vs[i].lang)) pick = vs[i];
-    if (pick){ u.voice = pick; u.lang = pick.lang; }
-    u.pitch = cfg.voicePitch || .9; u.rate = cfg.voiceRate || 1; synth.speak(u);
-  }catch(e){}
+/* iPads (and Safari/Chrome generally) only allow speech and audio that a tap started. So the first tap anywhere
+   "unlocks" both: a silent utterance, and one shared <audio> element that later plays Home Assistant's voice. */
+var SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+var ttsAudio = null, audioUnlocked = false, voices = [];
+function loadVoices(){ try{ voices = synth ? synth.getVoices() || [] : []; }catch(e){ voices = []; } }
+if (synth){ loadVoices(); try{ synth.onvoiceschanged = loadVoices; }catch(e){} }
+function unlockAudio(){
+  if (audioUnlocked) return; audioUnlocked = true;
+  try{ if (synth && window.SpeechSynthesisUtterance){ var u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); } }catch(e){}
+  try{ ttsAudio = ttsAudio || new Audio(); ttsAudio.src = SILENT_WAV; var pr = ttsAudio.play(); if (pr && pr["catch"]) pr["catch"](function(){}); }catch(e){}
+  loadVoices();
+}
+// One first-tap unlock for every sound: the motion ding (Web Audio), speech, and the shared voice <audio>.
+function unlockAll(){ unlockDing(); unlockAudio(); }
+document.addEventListener("touchend", unlockAll, true);
+document.addEventListener("click", unlockAll, true);
+function pickVoice(){
+  if (cfg.persona === "friendly") return null;
+  var i, gb = [];
+  for (i = 0; i < voices.length; i++) if (/en[-_]GB/i.test(voices[i].lang)) gb.push(voices[i]);
+  for (i = 0; i < gb.length; i++) if (/daniel|arthur|george|oliver|ryan|thomas|male/i.test(gb[i].name) && !/female/i.test(gb[i].name)) return gb[i];
+  return gb[0] || null;
+}
+function piperEntity(){
+  var found = null;
+  each(states, function(id, e){ if (!found && domainOf(id) === "tts" && e.state !== "unavailable" && /piper/i.test(id + " " + nameOf(e))) found = id; });
+  return found;
+}
+// Which engine speaks: the browser's British voice when there is one, else Home Assistant (Piper), else the browser default.
+function voicePlan(){
+  var v = cfg.voice || "jarvis";
+  if (/^ha:/.test(v) && connected) return {kind:"ha", entity:v.slice(3)};
+  var bv = pickVoice();
+  if (synth && window.SpeechSynthesisUtterance && (bv || v !== "jarvis" || cfg.persona === "friendly")) return {kind:"browser", voice:bv};
+  var p = connected ? piperEntity() : null;
+  if (p) return {kind:"ha", entity:p};
+  if (synth && window.SpeechSynthesisUtterance) return {kind:"browser", voice:null};
+  return {kind:"none"};
+}
+function stopSpeaking(){ try{ if (synth && (synth.speaking || synth.pending)) synth.cancel(); }catch(e){} try{ if (ttsAudio){ ttsAudio.pause(); } }catch(e){} }
+function speakBrowser(text, voice){
+  // Short pieces: Chrome stops long utterances after about 15 seconds, and iOS is happier with them too.
+  var parts = text.match(/[^.!?\n]+[.!?]*\s*/g) || [text];
+  var chunks = [], cur = "";
+  for (var i = 0; i < parts.length; i++){ if ((cur + parts[i]).length > 180 && cur){ chunks.push(cur); cur = ""; } cur += parts[i]; }
+  if (cur) chunks.push(cur);
+  for (var k = 0; k < chunks.length; k++){
+    var u = new SpeechSynthesisUtterance(chunks[k]);
+    if (voice){ try{ u.voice = voice; }catch(e){} u.lang = voice.lang; } else u.lang = cfg.persona === "friendly" ? (cfg.lang || "en-US") : "en-GB";
+    u.pitch = cfg.voicePitch || (cfg.persona === "friendly" ? 1 : .85); u.rate = cfg.voiceRate || 1;
+    synth.speak(u);
+  }
+  try{ if (synth.paused) synth.resume(); }catch(e){}
+}
+function speakHa(entity, text){
+  var body = {engine_id:entity, message:text, cache:true};
+  if (/piper/i.test(entity) && cfg.haTtsVoice !== "") body.options = {voice:cfg.haTtsVoice || "en_GB-alan-medium"};
+  return xhr("POST", baseUrl() + "/api/tts_get_url", {headers:{Authorization:"Bearer " + token, "Content-Type":"application/json"}, body:JSON.stringify(body)})
+    .then(function(txt){
+      var j = JSON.parse(txt), url = j.path ? baseUrl() + j.path : j.url;
+      ttsAudio = ttsAudio || new Audio(); ttsAudio.src = url;
+      var pr = ttsAudio.play(); if (pr && pr["catch"]) pr["catch"](function(err){ toast("The iPad blocked the voice. Tap the screen once, then try again.", 6000); });
+    });
+}
+function speak(text, force){
+  if (!(cfg.chatSpeak || speakForce || force)) return;
+  text = String(text || "").replace(/[*_#`]/g, "").replace(/^\s+|\s+$/g, ""); if (!text) return null;
+  var plan = voicePlan();
+  stopSpeaking();
+  if (plan.kind === "ha"){ speakHa(plan.entity, text).then(null, function(err){ if (synth) speakBrowser(text, pickVoice()); else toast("Couldn't play the voice: " + err.message, 6000); }); return plan; }
+  if (plan.kind === "browser"){
+    if (!voices.length) loadVoices();
+    // A short pause after cancel(): iOS drops an utterance queued right after it.
+    setTimeout(function(){ try{ speakBrowser(text, plan.voice || pickVoice()); }catch(e){} }, 60);
+    return plan;
+  }
+  return plan;
+}
+function voiceLabel(plan){
+  if (!plan || plan.kind === "none") return "No voice: this browser can't speak, and Home Assistant has no Piper voice.";
+  if (plan.kind === "ha") return "Home Assistant voice (" + plan.entity + ")";
+  return plan.voice ? plan.voice.name + " (" + plan.voice.lang + ")" : "this device's default voice (no British voice found)";
 }
 function ask(text, cb){
   text = String(text || "").replace(/^\s+|\s+$/g, ""); if (!text || jvBusy) return;
@@ -1075,11 +1147,11 @@ function ask(text, cb){
 $("#jvForm").addEventListener("submit", function(ev){ ev.preventDefault(); ask($("#jvInput").value); });
 $("#jvInput").addEventListener("input", function(){ $("#jvSend").disabled = !$("#jvInput").value.replace(/\s/g, ""); });
 $("#jvLog").addEventListener("click", function(ev){ var t = ev.target; if (t && t.className === "jv-sg") ask(t.textContent); });
-$("#jvNew").addEventListener("click", function(){ chatLog = []; llmHistory = []; convId = null; saveChat(); if (synth) try{ synth.cancel(); }catch(e){} renderChat(); });
-function speakBtn(){ var b = $("#jvSpeak"); b.style.display = synth ? "" : "none"; b.textContent = cfg.chatSpeak ? "🔊 Speaking" : "🔇 Silent"; b.className = "jbtn" + (cfg.chatSpeak ? " on" : ""); }
+$("#jvNew").addEventListener("click", function(){ chatLog = []; llmHistory = []; convId = null; saveChat(); stopSpeaking(); renderChat(); });
+function speakBtn(){ var b = $("#jvSpeak"); b.textContent = cfg.chatSpeak ? "🔊 Speaking" : "🔇 Silent"; b.className = "jbtn" + (cfg.chatSpeak ? " on" : ""); }
 $("#jvSpeak").addEventListener("click", function(){
   var all = store("cfg", {}) || {}; cfg.chatSpeak = all.chatSpeak = !cfg.chatSpeak; save("cfg", all); speakBtn();
-  if (cfg.chatSpeak) speak(cfg.persona === "friendly" ? "Okay, I'll read replies aloud." : "Very good, sir."); else if (synth) try{ synth.cancel(); }catch(e){}
+  if (cfg.chatSpeak) speak(cfg.persona === "friendly" ? "Okay, I'll read replies aloud." : "Very good, sir."); else stopSpeaking();
 });
 speakBtn();
 var listening = false, rec = null;
@@ -1107,14 +1179,14 @@ function phAsk(text){
   text = String(text || "").replace(/^\s+|\s+$/g, ""); if (!text) return;
   $("#phJvIn").value = ""; try{ $("#phJvIn").blur(); }catch(e){}
   phJvShow(); phJvRender(text, {thinking:true});
-  speakForce = !!synth;
+  speakForce = true;
   ask(text, function(ai){ speakForce = false; phJvRender(text, ai); phJvShow(); phJvHideLater(Math.min(60000, 12000 + ai.text.length * 90)); });
 }
 var phRec = null, phListening = false;
 $("#phTalk").addEventListener("click", function(ev){
   ev.stopPropagation(); wake();
   if (jvBusy) return;
-  if (synth) try{ synth.cancel(); }catch(e){}
+  stopSpeaking();
   if (Rec && window.isSecureContext){
     if (phListening){ try{ phRec.stop(); }catch(e){} return; }
     phRec = new Rec(); phRec.lang = cfg.lang || "en-US"; phRec.interimResults = true;
@@ -1127,7 +1199,7 @@ $("#phTalk").addEventListener("click", function(ev){
   phJvShow(); phJvRender("", null); $("#phJvIn").focus();
 });
 $("#phJvForm").addEventListener("submit", function(ev){ ev.preventDefault(); phAsk($("#phJvIn").value); });
-$("#phJvX").addEventListener("click", function(ev){ ev.stopPropagation(); $("#phJv").style.display = "none"; if (synth) try{ synth.cancel(); }catch(e){} });
+$("#phJvX").addEventListener("click", function(ev){ ev.stopPropagation(); $("#phJv").style.display = "none"; stopSpeaking(); });
 $("#phJv").addEventListener("click", function(ev){ ev.stopPropagation(); phJvShow(); });
 $("#phJv").addEventListener("touchstart", function(ev){ ev.stopPropagation(); });
 
@@ -1169,6 +1241,11 @@ $("#mTest").addEventListener("click", function(){
   $("#settings").style.display = "none"; showMotion(cams);
 });
 $("#openSettings").addEventListener("click", openSettings);
+$("#sVoice").addEventListener("click", function(){
+  unlockAudio();
+  var plan = speak(cfg.persona === "friendly" ? "Hi! This is how I sound." : "Good day, sir. This is how I sound.", true);
+  $("#sVoiceInfo").textContent = "Speaking with " + voiceLabel(plan) + ". If you hear nothing, check the iPad isn't muted (side switch or Control Centre) and the volume is up.";
+});
 $("#sClose").addEventListener("click", function(){ readMotionSettings(); $("#settings").style.display = "none"; });
 $("#sSave").addEventListener("click", function(){
   var all = store("cfg", {}) || {};
