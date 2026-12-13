@@ -774,7 +774,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.13-1";
+const APP_VERSION = "2026.12.13-2";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -1058,8 +1058,11 @@ function savedLogin(){
 }
 async function finishOAuth(){
   const p = new URLSearchParams(location.search); const code = p.get("code");
-  if (!code || p.get("state") !== sessionStorage.getItem("hd.oauthState")) return;
-  sessionStorage.removeItem("hd.oauthState");
+  // The state is kept in both stores: some phone browsers (Chrome custom tabs, Home Screen apps) lose sessionStorage
+  // on the trip to Home Assistant's sign-in page and back, which used to send people round the sign-in again.
+  let saved = null; try{ saved = sessionStorage.getItem("hd.oauthState") || localStorage.getItem("hd.oauthState"); }catch{}
+  if (!code || p.get("state") !== saved) return;
+  try{ sessionStorage.removeItem("hd.oauthState"); localStorage.removeItem("hd.oauthState"); }catch{}
   p.delete("code"); p.delete("state"); history.replaceState(null, "", location.pathname + (p.toString() ? "?" + p : ""));
   try{
     const r = await fetch(location.origin + "/auth/token", {method:"POST", body:new URLSearchParams({grant_type:"authorization_code", code, client_id:OAUTH_CLIENT})});
@@ -1073,7 +1076,7 @@ function signInWithHA(){
   const tries = +(sessionStorage.getItem("hd.oauthTries") || 0);
   if (tries >= 2){ setStatus("bad", "Not signed in"); toast("Couldn't sign in with Home Assistant. Open Settings to enter a token instead.", 8000); return; }
   sessionStorage.setItem("hd.oauthTries", tries + 1);
-  const st = Math.random().toString(36).slice(2); sessionStorage.setItem("hd.oauthState", st);
+  const st = Math.random().toString(36).slice(2); sessionStorage.setItem("hd.oauthState", st); try{ localStorage.setItem("hd.oauthState", st); }catch{}
   const back = location.origin + location.pathname;
   location.href = `${location.origin}/auth/authorize?response_type=code&client_id=${encodeURIComponent(OAUTH_CLIENT)}&redirect_uri=${encodeURIComponent(back)}&state=${st}`;
 }

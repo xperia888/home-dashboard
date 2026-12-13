@@ -160,7 +160,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.13-1";
+var APP_VERSION = "2026.12.13-2";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -241,8 +241,9 @@ function savedLogin(){
 }
 function finishOAuth(){
   var code = getParam("code");
-  if (!code || getParam("state") !== sessionStorage.getItem("hd.oauthState")) return Promise.resolve();
-  sessionStorage.removeItem("hd.oauthState");
+  var saved = null; try{ saved = sessionStorage.getItem("hd.oauthState") || localStorage.getItem("hd.oauthState"); }catch(e){}
+  if (!code || getParam("state") !== saved) return Promise.resolve();
+  try{ sessionStorage.removeItem("hd.oauthState"); localStorage.removeItem("hd.oauthState"); }catch(e){}
   try{ history.replaceState(null, "", location.pathname); }catch(e){}
   return xhr("POST", ORIGIN + "/auth/token", {headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:qs({grant_type:"authorization_code", code:code, client_id:OAUTH_CLIENT})})
     .then(function(txt){
@@ -254,7 +255,7 @@ function signInWithHA(){
   var tries = +(sessionStorage.getItem("hd.oauthTries") || 0);
   if (tries >= 2){ setStatus("bad", "Not signed in"); toast("Couldn't sign in with Home Assistant. Open Settings to enter a token.", 8000); return; }
   sessionStorage.setItem("hd.oauthTries", tries + 1);
-  var st = Math.random().toString(36).slice(2); sessionStorage.setItem("hd.oauthState", st);
+  var st = Math.random().toString(36).slice(2); sessionStorage.setItem("hd.oauthState", st); try{ localStorage.setItem("hd.oauthState", st); }catch(e){}
   location.href = ORIGIN + "/auth/authorize?" + qs({response_type:"code", client_id:OAUTH_CLIENT, redirect_uri:ORIGIN + location.pathname, state:st});
 }
 var authObj = null;
