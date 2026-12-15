@@ -282,7 +282,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.13-14";
+var APP_VERSION = "2026.12.15-1";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -798,13 +798,16 @@ function showMotion(cams, why){
     mpFirstT = setTimeout(loadPics, wait);
   }
   // Restart the countdown bar and timer on every new motion event.
+  restartCountdown();
+  clearInterval(mpSnapT);
+  mpSnapT = setInterval(function(){ if (Date.now() >= mpFirstAt) loadPics(); }, 1000);
+}
+function restartCountdown(){
   var secs = Math.max(5, +motionCfg.secs || 15);
   $$("#mpBox .mp-bar").forEach(function(b){
     b.style.webkitTransition = b.style.transition = "none"; b.style.width = "100%"; void b.offsetWidth;
     b.style.webkitTransition = b.style.transition = "width " + secs + "s linear"; b.style.width = "0%";
   });
-  clearInterval(mpSnapT);
-  mpSnapT = setInterval(function(){ if (Date.now() >= mpFirstAt) loadPics(); }, 1000);
   clearTimeout(mpHideT); mpHideT = setTimeout(hideMotion, secs * 1000);
 }
 /* Frigate makes image.<camera>_person with the best shot of the latest person. */
@@ -834,24 +837,54 @@ function picUrl(cam){
   var e = motionCfg.mode === "frigate" && freshFrigate(cam);
   return camUrl(e || states[cam] || {entity_id:cam});
 }
+/* Once a picture that surely shows the person arrives, the popup stops on it ("frozen") instead of
+   refreshing: Frigate's fresh person picture, or the snapshot of Frigate's person event in progress.
+   Until then it shows the camera's own snapshot, refreshed every second. */
+var mpFrozen = {}, mpEvTry = {}, frigateEventsOk = true;
+function freezeOn(img, cam, url){
+  mpFrozen[cam] = url; img.setAttribute("data-frozen", "1");
+  var tag = img.parentNode && img.parentNode.querySelector(".mp-tag"); if (tag && !/ · captured$/.test(tag.textContent)) tag.textContent += " · captured";
+  // Give the person picture the full time on screen.
+  restartCountdown();
+}
+function swapIn(img, url, done){
+  if (img.getAttribute("data-busy")) return;
+  var next = new Image(); img.setAttribute("data-busy", "1");
+  next.onload = function(){ img.setAttribute("data-busy", ""); if (img.parentNode && !img.getAttribute("data-frozen")){ img.src = next.src; var w = img.parentNode.querySelector(".mp-wait"); if (w) w.style.display = "none"; if (done) done(); } };
+  next.onerror = function(){ img.setAttribute("data-busy", ""); };
+  next.src = url;
+}
+/* Frigate's person event for this camera from the last 90 seconds, if any (asked at most every 2 s). */
+function personEventSnap(cam){
+  var key = camKey(states[cam] || {entity_id:cam});
+  if (!frigateEventsOk || !key || Date.now() - (mpEvTry[cam] || 0) < 2000) return Promise.resolve(null);
+  mpEvTry[cam] = Date.now();
+  var inst = motionCfg.frigateId || "frigate", names = [key], n = cam.split(".")[1]; if (n !== key) names.push(n);
+  return send({type:"frigate/events/get", instance_id:inst, cameras:names, labels:["person"], after:Math.floor(Date.now() / 1000) - 90, limit:1}).then(function(r){
+    var list = typeof r === "string" ? JSON.parse(r) : r, ev = list && list[0];
+    return ev ? signed("/api/frigate/" + inst + "/snapshot/" + ev.id) : null;
+  }, function(){ frigateEventsOk = false; return null; });
+}
 function loadPics(){
   $$("#mpBox img").forEach(function(img){
     var c = img.getAttribute("data-cam");
+    if (img.getAttribute("data-frozen")) return;
+    if (mpFrozen[c]){ img.src = mpFrozen[c]; img.setAttribute("data-frozen", "1"); var w = img.parentNode.querySelector(".mp-wait"); if (w) w.style.display = "none"; return; }
     if (motionCfg.mode === "live" && !img.getAttribute("data-snap")){
       if (/camera_proxy_stream/.test(img.src)) return;
       img.onerror = function(){ if (/camera_proxy_stream/.test(img.src)){ img.onerror = null; img.setAttribute("data-snap", "1"); img.src = picUrl(c); } };
       img.src = streamUrl(c); return;
     }
-    // Load the next picture off screen and swap it in, so the popup never flashes empty.
-    if (img.getAttribute("data-busy")) return;
-    var next = new Image(); img.setAttribute("data-busy", "1");
-    next.onload = function(){ img.setAttribute("data-busy", ""); if (img.parentNode){ img.src = next.src; var w = img.parentNode.querySelector(".mp-wait"); if (w) w.style.display = "none"; } };
-    next.onerror = function(){ img.setAttribute("data-busy", ""); };
-    next.src = picUrl(c);
+    if (motionCfg.mode === "frigate" && mpActive[c] !== "Test"){
+      var fr = freshFrigate(c);
+      if (fr){ var u = camUrl(fr); swapIn(img, u, function(){ freezeOn(img, c, u); }); return; }
+      personEventSnap(c).then(function(u){ if (u && !img.getAttribute("data-frozen")){ img.setAttribute("data-busy", ""); swapIn(img, u, function(){ freezeOn(img, c, u); }); } });
+    }
+    swapIn(img, camUrl(states[c] || {entity_id:c}));
   });
 }
 function hideMotion(){
-  clearTimeout(mpHideT); clearInterval(mpSnapT); clearTimeout(mpFirstT); mpFirstAt = 0;
+  clearTimeout(mpHideT); clearInterval(mpSnapT); clearTimeout(mpFirstT); mpFirstAt = 0; mpFrozen = {}; mpEvTry = {};
   // Clearing src closes the live MJPEG connection.
   $$("#mpBox img").forEach(function(img){ img.onerror = null; img.src = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="; });
   $("#mpBox").innerHTML = ""; $("#motionPop").style.display = "none"; mpActive = {};
