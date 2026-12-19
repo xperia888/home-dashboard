@@ -367,7 +367,7 @@ main{flex:1;min-height:0;position:relative}
 .ph-wx .days div{flex:1;min-width:48px;text-align:center;font-size:12px;opacity:.95}
 .ph-wx .days b{display:block;font-size:20px;font-weight:400;line-height:1.3}
 @media (max-width:600px){.ph-wx .days div:nth-child(n+4){display:none}.ph-tz .tzt{font-size:24px}}
-.ph-ctl{display:flex;gap:6px;transition:opacity .4s}
+.ph-ctl{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;transition:opacity .4s}
 .ph-ctl button{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:12px;height:40px;min-width:40px;padding:0 10px;backdrop-filter:blur(8px)}
 #view-photos.idle .ph-ctl{opacity:0}
 .ph-talk{position:absolute;right:18px;bottom:96px;z-index:3;height:54px;padding:0 18px 0 14px;border-radius:27px;border:1px solid rgba(255,255,255,.35);color:#fff;font-size:16px;font-weight:600;background:rgba(37,99,235,.75);box-shadow:0 4px 18px rgba(0,0,0,.35);backdrop-filter:blur(8px);transition:opacity .4s}
@@ -851,7 +851,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.19-1";
+const APP_VERSION = "2026.12.19-2";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
