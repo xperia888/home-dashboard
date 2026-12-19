@@ -282,7 +282,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.15-1";
+var APP_VERSION = "2026.12.19-1";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -1019,8 +1019,8 @@ $("#phHist").addEventListener("click", function(ev){
 
 /* ---------- photo slideshow ---------- */
 var PHOTO_EXT = /\.(jpe?g|png|webp|gif|bmp)$/i;
-var SKIP_DIR = /^(@eaDir|#recycle|#snapshot|\.|\$recycle|thumbs?$|\.thumbnails|cache$|tmp$)/i;
-var photos = [], photoIdx = -1, photoTimer = null, playing = true, front = "A", photosLoading = false, fails = 0;
+var SKIP_DIR = /^(@eaDir|#recycle|#snapshot|\.|\$recycle|thumbs?$|\.thumbnails|cache$|tmp$|待删除)/i;
+var photos = [], photoIdx = -1, photoTimer = null, playing = true, front = "A", photosLoading = false, fails = 0, lastRescan = 0;
 function shuffle(l){ l = l.slice(); for (var i = l.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } return l; }
 function crawl(root, max, onFound){
   var out = [], queue = [{id:root, depth:0}], folders = 0, active = 0;
@@ -1050,7 +1050,14 @@ function loadPhotos(){
   var cache = store("haPhotoCache", null), early = false;
   if (cache && cache.folder === photoCfg.haFolder && cache.items && cache.items.length){
     photos = photoCfg.shuffle ? shuffle(cache.items) : cache.items.slice(); photosLoading = false;
-    $("#phMsg").style.display = "none"; showPhoto(1); return;
+    $("#phMsg").style.display = "none"; showPhoto(1);
+    // The saved list goes stale when photos are moved or deleted on the NAS: rescan it in the background twice a day.
+    if (!cache.ts || Date.now() - cache.ts > 12 * 3600000) crawl(photoCfg.haFolder, 3000).then(function(items){
+      if (!items.length) return;
+      try{ save("haPhotoCache", {folder:photoCfg.haFolder, ts:Date.now(), items:items}); }catch(e){}
+      photos = photoCfg.shuffle ? shuffle(items) : items; photoIdx = -1;
+    });
+    return;
   }
   $("#phMsg").textContent = "Loading photos from Home Assistant…";
   crawl(photoCfg.haFolder, 3000, function(found){
@@ -1068,6 +1075,7 @@ function showPhoto(step){
   if (!photos.length || current !== "photos") return;
   photoIdx = (photoIdx + step + photos.length) % photos.length;
   var item = photos[photoIdx], back = front === "A" ? "B" : "A", img = $("#slide" + back), cur = $("#slide" + front);
+  var fail = function(){ failPhoto(item); };
   send({type:"media_source/resolve_media", media_content_id:item.id}).then(function(r){
     var url = /^https?:/.test(r.url) ? r.url : baseUrl() + r.url;
     img.onload = function(){
@@ -1077,14 +1085,28 @@ function showPhoto(step){
       img.className = "slide show" + (fit ? " fit" : ""); cur.className = "slide" + (/\bfit\b/.test(cur.className) ? " fit" : "");
       front = back;
     };
-    img.onerror = failPhoto;
+    img.onerror = fail;
     img.src = url;
     schedule();
-  }, failPhoto);
+  }, fail);
 }
-function failPhoto(){
+function failPhoto(item){
   clearTimeout(photoTimer);
-  if (++fails >= 8){ $("#phMsg").style.display = "block"; $("#phMsg").textContent = "Photos couldn't be loaded. Trying again soon…"; photoTimer = setTimeout(function(){ fails = 0; showPhoto(1); }, 30000); return; }
+  // A photo that was moved or deleted on the NAS: take it out of the list so it isn't tried again.
+  var i = photos.indexOf(item);
+  if (connected && i >= 0){ photos.splice(i, 1); if (i <= photoIdx) photoIdx--; }
+  if (++fails >= 8 || (connected && !photos.length)){
+    fails = 0;
+    if (connected && !photosLoading && Date.now() - lastRescan > 600000){
+      lastRescan = Date.now();
+      // Many photos in a row are gone: the saved list is out of date, so scan the folder again.
+      save("haPhotoCache", null); photos = []; photoIdx = -1;
+      $("#phMsg").style.display = "block"; loadPhotos();
+      return;
+    }
+    $("#phMsg").style.display = "block"; $("#phMsg").textContent = "Photos couldn't be loaded. Trying again soon…";
+    photoTimer = setTimeout(function(){ startPhotos(); }, 30000); return;
+  }
   photoTimer = setTimeout(function(){ showPhoto(1); }, 400);
 }
 function startPhotos(){ tickPhotoClock(); if (!connected) return; if (photos.length){ if (photoIdx < 0) showPhoto(1); else schedule(); } else loadPhotos(); }

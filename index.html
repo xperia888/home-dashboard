@@ -851,7 +851,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.13-11";
+const APP_VERSION = "2026.12.19-1";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -2166,7 +2166,7 @@ const DEMO_PHOTOS = [
 // Photos often sit many folders deep (Phone/DCIM/2026/04/...), so walk the whole tree,
 // several folders at a time, skipping NAS system folders and files a browser can't show.
 const PHOTO_EXT = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
-const SKIP_DIR = /^(@eaDir|#recycle|#snapshot|\.|\$recycle|thumbs?$|\.thumbnails|cache$|tmp$)/i;
+const SKIP_DIR = /^(@eaDir|#recycle|#snapshot|\.|\$recycle|thumbs?$|\.thumbnails|cache$|tmp$|待删除)/i;
 async function crawlHaMedia(root, max = 5000, onProgress){
   const out = [], queue = [{id:root, depth:0}]; let folders = 0;
   const worker = async () => {
@@ -2260,8 +2260,13 @@ async function showPhoto(step = 1){
   img.src = url;
   schedulePhoto();
 }
-let photoFails = 0;
+let photoFails = 0, photoRescan = 0;
 function photoFail(){
+  // Many photos in a row missing usually means they were moved or deleted on the NAS: drop the saved list and scan again.
+  if (photoFails + 1 >= 8 && ha instanceof HAClient && photoCfg.ha && Date.now() - photoRescan > 600000){
+    photoRescan = Date.now(); photoFails = 0; store.set("haPhotoCache", null); photosLoaded = false; photoIdx = -1;
+    clearTimeout(photoTimer); startPhotos(); return;
+  }
   // Skip a bad file quickly; after many failures in a row, explain instead of showing a black screen.
   if (++photoFails >= 8 && !$("#slideA").classList.contains("show") && !$("#slideB").classList.contains("show")){
     $("#phEmpty").hidden = false;
