@@ -287,7 +287,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.19-2";
+var APP_VERSION = "2026.12.20-1";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -330,6 +330,8 @@ function xhr(method, url, opts){
 /* ---------- config (shared with index.html in this browser) ---------- */
 var cfg = store("cfg", {}) || {};
 cfg.url = cfg.url || ""; cfg.token = cfg.token || ""; cfg.calendars = cfg.calendars || []; cfg.weather = cfg.weather || "auto";
+// The llama.cpp server (192.168.1.79) has been removed: send commands to Home Assistant Assist instead.
+if (/192\.168\.1\.79/.test(cfg.llmUrl || "")){ cfg.llmUrl = ""; cfg.brain = "assist_only"; save("cfg", cfg); }
 var favs = store("favs", []) || [];
 var DEFAULT_PHOTO_FOLDER = "media-source://media_source/local/FNOS/photo";
 var photoCfg = store("photoCfg", {}) || {};
