@@ -851,7 +851,7 @@ main{flex:1;min-height:0;position:relative}
 /* ---------- version ----------
    Bump APP_VERSION on every change. The page checks the server copy and reloads itself when a newer one is there,
    because Home Assistant's /local/ folder is cached hard by browsers and kiosk apps. */
-const APP_VERSION = "2026.12.19-2";
+const APP_VERSION = "2026.12.20-1";
 async function checkForUpdate(){
   try{
     const u = new URL(location.href); u.hash = ""; u.searchParams.set("_check", Date.now());
@@ -887,7 +887,7 @@ const clone = o => typeof structuredClone === "function" ? structuredClone(o) : 
 /* ---------- config ---------- */
 const cfg = Object.assign({
   url: "", token: "", weather: "auto", calendars: [], lang: navigator.language || "en-US", demo: false,
-  llmUrl: "https://192.168.1.79", llmKey: "", brain: "llm",
+  llmUrl: "", llmKey: "", brain: "assist_only",
   voice: "jarvis", voicePitch: .8, voiceRate: 1.05, haTtsVoice: "en_GB-alan-medium", persona: "jarvis", quick: true, speakAlways: false, chatSpeak: false
 }, store.get("cfg", {}));
 // When served from Home Assistant (/local/...), the URL can be blank and the page origin is used.
@@ -900,9 +900,13 @@ function haOrigin(u){
 }
 if (cfg.url && haOrigin(cfg.url) !== cfg.url){ cfg.url = haOrigin(cfg.url); store.set("cfg", cfg); }
 const baseUrl = () => haOrigin(cfg.url) || location.origin;
-// llama.cpp now sits behind https (nginx on 192.168.1.79). Move screens saved with the old plain-http address,
-// which an https page is not allowed to call.
-if (/^http:\/\/192\.168\.1\.79(:8080)?\/?$/i.test((cfg.llmUrl || "").trim())){ cfg.llmUrl = "https://192.168.1.79"; store.set("cfg", cfg); }
+// The llama.cpp server (192.168.1.79) has been removed. Screens (or shared settings) that still point at it
+// send commands to Home Assistant Assist instead, so the voice button doesn't wait on a server that is gone.
+function retireLlama(){
+  if (/192\.168\.1\.79/.test(cfg.llmUrl || "")){ cfg.llmUrl = ""; cfg.brain = "assist_only"; store.set("cfg", cfg); return true; }
+  return false;
+}
+retireLlama();
 
 /* ---------- Home Assistant WebSocket client ---------- */
 class HAClient {
@@ -1194,7 +1198,7 @@ async function loadShared(){
   if (Array.isArray(sh.hidden) && !hiddenEntities.size) hiddenEntities = new Set(sh.hidden);
   if (!sh.savedAt || sh.savedAt <= store.get("sharedAt", 0)) return;   // already applied, or this screen changed things since
   for (const k of SHARED_CFG) if (sh.cfg && k in sh.cfg) cfg[k] = sh.cfg[k];
-  store.set("cfg", cfg);
+  store.set("cfg", cfg); retireLlama();
   if (Array.isArray(sh.favs)){ favs = new Set(sh.favs); store.set("favs", sh.favs); }
   if (Array.isArray(sh.types)){ activeTypes = new Set(sh.types); store.set("types", sh.types); }
   if (sh.sortMode){ sortMode = sh.sortMode; store.set("sortMode", sortMode); }
