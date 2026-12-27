@@ -150,6 +150,18 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 .td-it.done{opacity:.55;text-decoration:line-through}.td-it.done i{background:#22c55e;border-color:#22c55e}
 .td-it.done:after{content:"再点一下撤销";position:absolute;right:10px;top:9px;font-size:11px;color:#8b94a3;text-decoration:none}
 .td-empty{color:#8b94a3;font-size:15px;padding:10px 2px}
+.td-addbtn{-webkit-flex:none;flex:none;display:block;width:100%;margin:2px 0 4px;height:44px;border-radius:12px;border:1px dashed #4b5563;background:#171b21;color:#e8ebf0;font-size:16px;font-weight:600}
+.td-form{position:absolute;top:0;left:0;right:0;z-index:5;display:none;background:#0f1216;border-bottom:1px solid #2a303a;padding:14px;margin:0}
+.td-form.on{display:block}
+.td-form b{display:block;font-size:15px;margin-bottom:8px}
+.td-form input{width:100%;height:48px;border-radius:12px;border:1px solid #4b5563;background:#171b21;color:#e8ebf0;padding:0 12px;font-size:18px;-webkit-appearance:none}
+.td-when{margin:10px 0;white-space:nowrap}
+.td-when button{display:inline-block;width:23.5%;margin-right:2%;height:42px;border-radius:12px;border:1px solid #2a303a;background:#171b21;font-size:15px}
+.td-when button:last-child{margin-right:0}
+.td-when button.on{background:#e8ebf0;color:#0f1216;border-color:#e8ebf0;font-weight:600}
+.td-fb{text-align:right}
+.td-fb button{display:inline-block;margin-left:8px;height:44px;padding:0 20px;border-radius:12px;border:1px solid #2a303a;background:#171b21;font-size:16px}
+.td-fb .go{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:600}
 .td-more{color:#8b94a3;font-size:13px;padding:2px 4px}
 @media (orientation:portrait){
   .td{top:auto;left:0;right:0;width:auto;height:46%;border-right:0;border-top:1px solid #2a303a}
@@ -285,7 +297,14 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
       <div class="td" id="tdPanel">
         <div class="td-top"><div class="td-head"><b id="tdClock"></b><span id="tdDate"></span></div>
         <div class="td-wx" id="tdWx"></div></div>
+        <button type="button" class="td-addbtn" id="tdAddBtn">＋ 加待办</button>
         <div class="td-list" id="tdList"><div class="td-empty">载入家庭待办…</div></div>
+        <form class="td-form" id="tdForm" autocomplete="off">
+          <b>加到家庭待办</b>
+          <input id="tdIn" placeholder="要做什么？（可点键盘上的 🎤 说话）" autocomplete="off" autocorrect="off">
+          <div class="td-when" id="tdWhen"><button type="button" data-w="0">今天</button><button type="button" data-w="1">明天</button><button type="button" data-w="week">本周</button><button type="button" data-w="" class="on">随时</button></div>
+          <div class="td-fb"><button type="button" id="tdCancel">取消</button><button type="submit" class="go">添加</button></div>
+        </form>
       </div>
       <div class="ph-over">
         <div class="ph-time"><b id="phClock"></b><span id="phDate"></span></div>
@@ -338,7 +357,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.27-1";
+var APP_VERSION = "2026.12.27-2";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -1684,6 +1703,29 @@ $("#tdList").addEventListener("click", function(ev){
   renderTodo();
 });
 setInterval(function(){ if (todoOn) renderTodo(); }, 30 * 60000); // moves items between today / this week as days pass
+/* ＋ 加待办: a text box (the iPad keyboard's 🎤 key dictates into it) and 今天 / 明天 / 本周 / 随时 for the due date. */
+var tdWhen = "";
+function ymd(d){ return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function tdFormShow(on){
+  var f = $("#tdForm"); f.className = "td-form" + (on ? " on" : "");
+  if (on){ $("#tdIn").value = ""; tdSetWhen(""); clearTimeout(photoTimer); setTimeout(function(){ $("#tdIn").focus(); }, 50); }
+  else { try{ $("#tdIn").blur(); }catch(e){} if (current === "photos" && playing) schedule(); }
+}
+function tdSetWhen(w){ tdWhen = w; $$("#tdWhen button").forEach(function(b){ b.className = b.getAttribute("data-w") === w ? "on" : ""; }); }
+$("#tdAddBtn").addEventListener("click", function(){ tdFormShow(true); });
+$("#tdCancel").addEventListener("click", function(){ tdFormShow(false); });
+$("#tdWhen").addEventListener("click", function(ev){ var w = ev.target.getAttribute("data-w"); if (w != null) tdSetWhen(w); });
+$("#tdForm").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  var text = $("#tdIn").value.replace(/^\s+|\s+$/g, ""); if (!text){ $("#tdIn").focus(); return; }
+  var data = {item:text}, d = new Date();
+  if (tdWhen === "0") data.due_date = ymd(d);
+  else if (tdWhen === "1"){ d.setDate(d.getDate() + 1); data.due_date = ymd(d); }
+  else if (tdWhen === "week"){ d.setDate(d.getDate() + (7 - d.getDay()) % 7); data.due_date = ymd(d); } // this coming Sunday (today if Sunday)
+  send({type:"call_service", domain:"todo", service:"add_item", service_data:data, target:{entity_id:TODO_ENTITY}})
+    .then(function(){ tdFormShow(false); toast("已加到家庭待办：" + text, 3000); if (!todoSubbed) loadTodo(); },
+          function(err){ toast("没能加上：" + err.message, 6000); });
+});
 
 /* ---------- tabs, clock, settings ---------- */
 var current = "home";
