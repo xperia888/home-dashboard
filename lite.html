@@ -9,6 +9,13 @@
 <meta name="apple-mobile-web-app-title" content="Home Lite">
 <meta name="theme-color" content="#0f1216">
 <title>Home Dashboard Lite</title>
+<script>
+/* Opened over plain http on a domain name? Switch to https: the sign-in then isn't sent unencrypted, and the
+   saved sign-in belongs to the https address the home screen icon uses. Local IP addresses and .local names stay on http. */
+(function(){ var h = location.hostname;
+  if (location.protocol === "http:" && !location.port && /[a-z]/i.test(h) && !/(^localhost$|\.local$)/i.test(h))
+    location.replace("https:" + location.href.slice(5)); })();
+</script>
 <!--
   Lite dashboard for older tablets (iOS 9 and later, old Android browsers).
   Plain ES5 JavaScript and simple CSS (no flex gap, no CSS variables, no inset, no color-mix), so it runs where index.html can't.
@@ -116,6 +123,63 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 .ph-jv .go{right:46px;background:#e8ebf0;color:#0f1216}.ph-jv .x{right:4px;background:rgba(255,255,255,.2);color:#fff}
 @media (max-width:600px){.ph-jv{max-width:none;right:14px;width:auto}}
 .ph-msg{position:absolute;top:40%;left:0;right:0;text-align:center;color:#fff;padding:0 20px}
+/* Family to-do panel beside the slideshow (todo.family). Landscape: left column. Portrait: bottom part. */
+.td{position:absolute;top:0;left:0;bottom:0;width:38%;z-index:2;background:#0f1216;border-right:1px solid #2a303a;padding:14px 14px 10px;display:none;overflow:hidden;-webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column}
+#view-photos.todo .td{display:-webkit-box;display:-webkit-flex;display:flex}
+.td-top{-webkit-flex:none;flex:none}
+.td-top:after{content:"";display:table;clear:both}
+#view-photos.todo .slide{left:38%;width:62%}
+#view-photos.todo .ph-over{left:38%}
+#view-photos.todo .ph-time{display:none}
+#view-photos.todo .ph-tz{margin-left:0;padding-left:0;border-left:0}
+#view-photos.todo .ph-msg{left:38%}
+#view-photos.todo .ph-talk{display:none}
+.td-head b{display:block;font-size:44px;line-height:1;font-weight:600;letter-spacing:-.5px}
+.td-head span{display:block;font-size:15px;color:#8b94a3;margin-top:3px}
+.td-wx{margin:10px 0 8px}
+.td-wx .ph-wx{position:static;display:block;background:#171b21;border-color:#2a303a;padding:8px 12px;text-shadow:none}
+.td-wx .ph-wx .days{white-space:nowrap;overflow:hidden}
+.td-wx .ph-wx .days div{width:19%}
+.td-list{-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.td-list h3{margin:10px 0 4px;font-size:12px;letter-spacing:.08em;color:#8b94a3;font-weight:600}
+.td-list h3.late{color:#f87171}
+.td-w{position:relative;overflow:hidden;border-radius:12px;margin-bottom:6px}
+.td-del{position:absolute;top:0;right:0;bottom:0;width:88px;border:0;background:#dc2626;color:#fff;font-size:16px;font-weight:600;visibility:hidden}
+.td-w.open .td-del,.td-w.drag .td-del{visibility:visible}
+.td-it{position:relative;z-index:1;background:#171b21;border:1px solid #2a303a;border-radius:12px;padding:9px 10px 9px 42px;font-size:17px;line-height:1.3;word-wrap:break-word;-webkit-transition:-webkit-transform .2s;transition:transform .2s}
+.td-w.open .td-it{-webkit-transform:translateX(-88px);transform:translateX(-88px)}
+.td-w.drag .td-it{-webkit-transition:none;transition:none}
+.td-it i{position:absolute;left:11px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;border:2px solid #5b6472}
+.td-it small{display:block;font-size:12px;color:#8b94a3}
+.td-it.late{border-color:#7f1d1d}.td-it.late small{color:#f87171}
+.td-it.done{color:#6b7280;text-decoration:line-through}.td-it.done i{background:#22c55e;border-color:#22c55e}
+.td-it.past{color:#6b7280;text-decoration:line-through}.td-it.past small{color:#4b5563}.td-it.past i{background:#22c55e;border-color:#22c55e}
+.td-it.done:after{content:"再点一下撤销";position:absolute;right:10px;top:9px;font-size:11px;color:#8b94a3;text-decoration:none}
+.td-empty{color:#8b94a3;font-size:15px;padding:10px 2px}
+.td-addbtn{-webkit-flex:none;flex:none;display:block;width:100%;margin:2px 0 4px;height:44px;border-radius:12px;border:1px dashed #4b5563;background:#171b21;color:#e8ebf0;font-size:16px;font-weight:600}
+.td-form{position:absolute;top:0;left:0;right:0;z-index:5;display:none;background:#0f1216;border-bottom:1px solid #2a303a;padding:14px;margin:0}
+.td-form.on{display:block}
+.td-form b{display:block;font-size:15px;margin-bottom:8px}
+.td-form input{width:100%;height:48px;border-radius:12px;border:1px solid #4b5563;background:#171b21;color:#e8ebf0;padding:0 12px;font-size:18px;-webkit-appearance:none}
+.td-when{margin:10px 0;white-space:nowrap}
+.td-when button{display:inline-block;width:23.5%;margin-right:2%;height:42px;border-radius:12px;border:1px solid #2a303a;background:#171b21;font-size:15px}
+.td-when button:last-child{margin-right:0}
+.td-when button.on{background:#e8ebf0;color:#0f1216;border-color:#e8ebf0;font-weight:600}
+.td-fb{text-align:right}
+.td-fb button{display:inline-block;margin-left:8px;height:44px;padding:0 20px;border-radius:12px;border:1px solid #2a303a;background:#171b21;font-size:16px}
+.td-fb .go{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:600}
+.td-more{color:#8b94a3;font-size:13px;padding:2px 4px}
+@media (orientation:portrait){
+  .td{top:auto;left:0;right:0;width:auto;height:46%;border-right:0;border-top:1px solid #2a303a}
+  #view-photos.todo .slide{left:0;width:100%;height:54%}
+  #view-photos.todo .ph-over{left:0;bottom:46%}
+  #view-photos.todo .ph-msg{left:0;top:22%}
+  .td-head{float:left;width:46%}
+  .td-head b{font-size:38px}
+  .td-wx{float:right;width:52%;margin:0}
+  .td-wx .ph-wx .days{display:none}
+}
+
 /* jarvis */
 #view-jarvis{overflow:hidden;background:#171b21;border:1px solid #2a303a;border-radius:14px}
 .jv-head{position:absolute;top:0;left:0;right:0;height:54px;padding:8px 12px;border-bottom:1px solid #2a303a;overflow:hidden}
@@ -236,11 +300,23 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
         <div class="hv-body" id="hvBody"></div><div class="hv-big" id="hvBig"><img id="hvBigImg" alt=""><div id="hvBigCap"></div></div></div>
       <div class="ph-hist" id="phFolder"><div class="hv-head"><b>Photo folder</b><button type="button" data-fo="close" aria-label="Close">✕</button></div>
         <div class="hv-body" id="foBody"></div></div>
+      <div class="td" id="tdPanel">
+        <div class="td-top"><div class="td-head"><b id="tdClock"></b><span id="tdDate"></span></div>
+        <div class="td-wx" id="tdWx"></div></div>
+        <button type="button" class="td-addbtn" id="tdAddBtn">＋ 加待办</button>
+        <div class="td-list" id="tdList"><div class="td-empty">载入家庭待办…</div></div>
+        <form class="td-form" id="tdForm" autocomplete="off">
+          <b>加到家庭待办</b>
+          <input id="tdIn" placeholder="要做什么？（可点键盘上的 🎤 说话）" autocomplete="off" autocorrect="off">
+          <div class="td-when" id="tdWhen"><button type="button" data-w="0">今天</button><button type="button" data-w="1">明天</button><button type="button" data-w="week">本周</button><button type="button" data-w="" class="on">随时</button></div>
+          <div class="td-fb"><button type="button" id="tdCancel">取消</button><button type="submit" class="go">添加</button></div>
+        </form>
+      </div>
       <div class="ph-over">
         <div class="ph-time"><b id="phClock"></b><span id="phDate"></span></div>
         <div class="ph-tz"><small>Taipei</small><b id="phTzTime"></b><span id="phTzDate"></span></div>
         <div class="ph-ctl">
-          <button data-ph="prev" aria-label="Previous photo">◀</button><button data-ph="play" id="phPlay" aria-label="Pause">❚❚</button><button data-ph="next" aria-label="Next photo">▶</button><button data-ph="hist" aria-label="Front door history">👤 History</button><button data-ph="folder" aria-label="Photo folder">⚙ Photos</button><button data-ph="full" id="phFull" aria-label="Full screen"></button>
+          <button data-ph="prev" aria-label="Previous photo">◀</button><button data-ph="play" id="phPlay" aria-label="Pause">❚❚</button><button data-ph="next" aria-label="Next photo">▶</button><button data-ph="todo" id="phTodoBtn" aria-label="Family to-do">📋</button><button data-ph="hist" aria-label="Front door history">👤 History</button><button data-ph="folder" aria-label="Photo folder">⚙ Photos</button><button data-ph="full" id="phFull" aria-label="Full screen"></button>
         </div>
       </div>
     </section>
@@ -287,7 +363,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.20-1";
+var APP_VERSION = "2026.12.27-8";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -425,7 +501,7 @@ function connect(){
     ws.onerror = function(){ reject(new Error("Could not reach Home Assistant")); };
     ws.onclose = function(){
       each(pending, function(k, p){ p.reject(new Error("Connection closed")); }); pending = {};
-      if (connected){ connected = false; setStatus("bad", "Reconnecting…"); setTimeout(start, 5000); }
+      if (connected){ connected = false; todoSubbed = false; setStatus("bad", "Reconnecting…"); setTimeout(start, 5000); }
     };
   });
 }
@@ -450,7 +526,7 @@ function start(){
     send({type:"subscribe_events", event_type:"state_changed"});
     return send({type:"frontend/get_system_data", key:"hd_shared"}).then(function(r){ applyShared(r && r.value); }, function(){});
   }).then(function(){
-    renderAll(); loadWeather(); loadToday(); loadAssistAgent();
+    renderAll(); loadWeather(); loadToday(); loadAssistAgent(); loadTodo();
     if (current === "photos") startPhotos();
   }).then(null, function(err){
     if (err && (err.message === "redirect" || err.message === "no token")) return;
@@ -1139,6 +1215,7 @@ $("#view-photos").addEventListener("click", function(ev){
   else if (a === "next") showPhoto(1);
   else if (a === "play"){ playing = !playing; $("#phPlay").textContent = playing ? "❚❚" : "▶︎"; if (playing) schedule(); else clearTimeout(photoTimer); }
   else if (a === "full") toggleFull();
+  else if (a === "todo") setTodoPanel(!todoOn);
   else if (a === "hist") openHistory();
   else if (a === "folder") openFolder(photoCfg.haFolder);
 });
@@ -1215,7 +1292,10 @@ function toggleFull(){
   if (pseudo){ pseudoOff(); return; }
   if (fsEl()){ var ex = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen; if (ex) ex.call(document); return; }
   var v = $("#view-photos"), req = v.requestFullscreen || v.webkitRequestFullscreen || v.webkitRequestFullScreen;
-  if (!req){ pseudoOn(); return; }
+  // iPad/iPhone Safari puts its own ✕ over the top-left corner of real full screen (covering the clock), and the
+  // page can't hide it. There, use the page's own full screen instead: from a home-screen icon it fills the screen too.
+  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (!req || ios){ pseudoOn(); return; }
   try{ var r = req.call(v); if (r && r.then) r.then(null, function(){ if (!fsEl()) pseudoOn(); }); }catch(e){ pseudoOn(); return; }
   setTimeout(function(){ if (!fsEl() && !pseudo) pseudoOn(); }, 700);
 }
@@ -1559,6 +1639,160 @@ $("#phJvX").addEventListener("click", function(ev){ ev.stopPropagation(); if (li
 $("#phJv").addEventListener("click", function(ev){ ev.stopPropagation(); phJvShow(); });
 $("#phJv").addEventListener("touchstart", function(ev){ ev.stopPropagation(); });
 
+
+/* ---------- family to-do panel (Home Assistant to-do list, todo.family by default) ---------- */
+var TODO_ENTITY = getParam("todoList") || store("todoEntity", "todo.family");
+var todoOn = getParam("todo") === "0" ? false : getParam("todo") === "1" ? true : store("todoPanel", true);
+var todoItems = [], todoPend = {}, todoSubbed = false, todoOpen = "";
+var WK = ["周日","周一","周二","周三","周四","周五","周六"];
+function setTodoPanel(on){
+  todoOn = on; save("todoPanel", on);
+  var v = $("#view-photos"), wx = $("#phWx");
+  v.className = v.className.replace(/\s*\btodo\b/g, "") + (on ? " todo" : "");
+  if (on){ $("#tdWx").appendChild(wx); tickTodoClock(); renderTodo(); }
+  else v.insertBefore(wx, $("#phMsg"));
+}
+function tickTodoClock(){ var n = new Date(); $("#tdClock").textContent = hm(n); $("#tdDate").textContent = (n.getMonth() + 1) + "月" + n.getDate() + "日 " + WK[n.getDay()]; }
+function dueDate(x){
+  if (!x) return null; var m = String(x).match(/^(\d{4})-(\d\d)-(\d\d)/);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+function loadTodo(){
+  if (!states[TODO_ENTITY]){ $("#tdList").innerHTML = '<div class="td-empty">Home Assistant 里找不到 ' + esc(TODO_ENTITY) + "。</div>"; return; }
+  send({type:"todo/item/list", entity_id:TODO_ENTITY}).then(function(r){ todoItems = (r && r.items) || []; renderTodo(); }, function(){});
+  if (todoSubbed) return;
+  var id = msgId; subs[id] = function(ev){ if (ev && ev.items){ todoItems = ev.items; renderTodo(); } };
+  send({type:"todo/item/subscribe", entity_id:TODO_ENTITY}).then(function(){ todoSubbed = true; }, function(){ delete subs[id]; });
+}
+setInterval(function(){ if (connected && !todoSubbed) loadTodo(); }, 5 * 60000);
+function renderTodo(){
+  if (!todoOn) return;
+  var t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  var groups = {late:[], today:[], week:[], two:[], any:[], past:[]}, hiddenLater = 0, i, it, d, days;
+  for (i = 0; i < todoItems.length; i++){
+    it = todoItems[i];
+    if (it.status === "completed" && !todoPend[it.uid]){ groups.past.push(it); continue; }
+    d = dueDate(it.due);
+    if (!d){ groups.any.push(it); continue; }
+    days = Math.round((d - t0) / 86400000); it._days = days; it._d = d;
+    if (days < 0) groups.late.push(it); else if (days === 0) groups.today.push(it);
+    else if (days <= 7) groups.week.push(it); else if (days <= 14) groups.two.push(it); else hiddenLater++;
+  }
+  var byDue = function(a, b){ return a._days - b._days; };
+  groups.late.sort(byDue); groups.week.sort(byDue); groups.two.sort(byDue);
+  var html = "", shown = 0, MAX = 12;
+  function sec(title, list, cls){
+    if (!list.length) return;
+    html += '<h3 class="' + (cls || "") + '">' + title + "</h3>";
+    for (var j = 0; j < list.length; j++){
+      if (shown >= MAX){ html += '<div class="td-more">还有 ' + (list.length - j) + " 项…</div>"; return; }
+      var x = list[j], sub = "";
+      if (x._d){ sub = x._days < 0 ? "过期 " + (-x._days) + " 天" : x._days === 0 ? "今天" : x._days === 1 ? "明天" : WK[x._d.getDay()] + " " + (x._d.getMonth() + 1) + "/" + x._d.getDate(); }
+      if (x.description) sub += (sub ? " · " : "") + x.description;
+      html += '<div class="td-w' + (x.uid === todoOpen ? " open" : "") + '" data-uid="' + esc(x.uid) + '"><button type="button" class="td-del" data-del="1">删除</button>' +
+        '<div class="td-it' + (x._days < 0 ? " late" : "") + (todoPend[x.uid] ? " done" : "") + '"><i></i>' + esc(x.summary) + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</div></div>";
+      shown++;
+    }
+  }
+  sec("已过期", groups.late, "late"); sec("今天", groups.today); sec("本周", groups.week); sec("两周内", groups.two); sec("随时", groups.any);
+  if (!shown) html = '<div class="td-empty">没有待办事项 🎉</div>';
+  if (hiddenLater) html += '<div class="td-more">两周以后还有 ' + hiddenLater + " 项</div>";
+  // Done in the last 7 days: greyed out at the bottom (scroll down). Older ones move to 家庭待办 历史 each night.
+  if (groups.past.length){
+    groups.past.sort(function(a, b){ return (b.completed || "") < (a.completed || "") ? -1 : 1; });
+    html += '<h3>最近完成（7 天内，点一下可恢复）</h3>';
+    for (var q = 0; q < groups.past.length; q++){
+      var y = groups.past[q], cd = y.completed ? new Date(y.completed) : null;
+      html += '<div class="td-w' + (y.uid === todoOpen ? " open" : "") + '" data-uid="' + esc(y.uid) + '" data-past="1"><button type="button" class="td-del" data-del="1">删除</button>' +
+        '<div class="td-it past"><i></i>' + esc(y.summary) + (cd && !isNaN(cd) ? "<small>" + (cd.getMonth() + 1) + "/" + cd.getDate() + " 完成</small>" : "") + "</div></div>";
+    }
+  }
+  $("#tdList").innerHTML = html;
+}
+/* Tap marks an item done; it stays (struck through) for 5 seconds so a second tap can undo it. */
+$("#tdList").addEventListener("click", function(ev){
+  wake();
+  if (this.__swiped && Date.now() - this.__swiped < 400) return; // the tap that ends a swipe isn't a tap
+  var t = ev.target; while (t && t !== this && !(t.getAttribute && t.getAttribute("data-uid"))) t = t.parentNode;
+  if (!t || t === this){ if (todoOpen){ todoOpen = ""; renderTodo(); } return; }
+  var uid = t.getAttribute("data-uid");
+  if (ev.target.getAttribute && ev.target.getAttribute("data-del")){ todoDelete(uid); return; }
+  if (todoOpen){ todoOpen = ""; renderTodo(); return; } // a tap while a 删除 is showing just closes it
+  if (t.getAttribute("data-past")){ // restore a recently completed item
+    send({type:"call_service", domain:"todo", service:"update_item", service_data:{item:uid, status:"needs_action"}, target:{entity_id:TODO_ENTITY}})
+      .then(function(){ for (var k = 0; k < todoItems.length; k++) if (todoItems[k].uid === uid) todoItems[k].status = "needs_action"; renderTodo(); },
+            function(err){ toast("没能恢复：" + err.message); });
+    return;
+  }
+  if (todoPend[uid]){ clearTimeout(todoPend[uid]); delete todoPend[uid]; renderTodo(); return; }
+  todoPend[uid] = setTimeout(function(){
+    send({type:"call_service", domain:"todo", service:"update_item", service_data:{item:uid, status:"completed"}, target:{entity_id:TODO_ENTITY}})
+      .then(function(){ delete todoPend[uid]; for (var k = 0; k < todoItems.length; k++) if (todoItems[k].uid === uid) todoItems[k].status = "completed"; renderTodo(); },
+            function(err){ delete todoPend[uid]; renderTodo(); toast("没能标记完成：" + err.message); });
+  }, 5000);
+  renderTodo();
+});
+setInterval(function(){ if (todoOn) renderTodo(); }, 30 * 60000); // moves items between today / this week as days pass
+/* Swipe an item left to show 删除, right to hide it (touch screens). */
+function todoDelete(uid){
+  if (todoPend[uid]){ clearTimeout(todoPend[uid]); delete todoPend[uid]; }
+  todoOpen = "";
+  var name = ""; for (var k = 0; k < todoItems.length; k++) if (todoItems[k].uid === uid){ name = todoItems[k].summary; todoItems.splice(k, 1); break; }
+  renderTodo();
+  send({type:"call_service", domain:"todo", service:"remove_item", service_data:{item:uid}, target:{entity_id:TODO_ENTITY}})
+    .then(function(){ toast("已删除：" + name, 2500); }, function(err){ toast("没能删除：" + err.message, 6000); loadTodo(); });
+}
+(function(){
+  var w = null, x0 = 0, y0 = 0, dx = 0, mode = "", base = 0;
+  function wrapOf(t){ while (t && t.className !== undefined){ if (/\btd-w\b/.test(t.className)) return t; t = t.parentNode; } return null; }
+  function setX(el, px){ var it = el.lastChild; it.style.webkitTransform = it.style.transform = px ? "translateX(" + px + "px)" : ""; }
+  var list = $("#tdList");
+  list.addEventListener("touchstart", function(ev){
+    var t = ev.touches[0]; w = wrapOf(ev.target); if (!w || ev.target.getAttribute("data-del")){ w = null; return; }
+    x0 = t.clientX; y0 = t.clientY; dx = 0; mode = ""; base = /\bopen\b/.test(w.className) ? -88 : 0;
+  });
+  list.addEventListener("touchmove", function(ev){
+    if (!w) return; var t = ev.touches[0], mx = t.clientX - x0, my = t.clientY - y0;
+    if (!mode){ if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my)) mode = "x"; else if (Math.abs(my) > 10) mode = "y"; }
+    if (mode !== "x") return;
+    ev.preventDefault(); dx = mx;
+    if (w.className.indexOf(" drag") < 0) w.className += " drag";
+    setX(w, Math.max(-110, Math.min(0, base + dx)));
+  });
+  list.addEventListener("touchend", function(){
+    if (!w) return; var el = w; w = null;
+    el.className = el.className.replace(/\s*\bdrag\b/g, ""); setX(el, 0);
+    if (mode !== "x") return;
+    var uid = el.getAttribute("data-uid"), open = base + dx < -44;
+    todoOpen = open ? uid : (todoOpen === uid ? "" : todoOpen);
+    renderTodo(); wake();
+    list.__swiped = Date.now();
+  });
+})();
+/* ＋ 加待办: a text box (the iPad keyboard's 🎤 key dictates into it) and 今天 / 明天 / 本周 / 随时 for the due date. */
+var tdWhen = "";
+function ymd(d){ return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function tdFormShow(on){
+  var f = $("#tdForm"); f.className = "td-form" + (on ? " on" : "");
+  if (on){ $("#tdIn").value = ""; tdSetWhen(""); clearTimeout(photoTimer); try{ $("#tdIn").focus(); }catch(e){} } // focus inside the tap itself, or iOS won't raise the keyboard
+  else { try{ $("#tdIn").blur(); }catch(e){} if (current === "photos" && playing) schedule(); }
+}
+function tdSetWhen(w){ tdWhen = w; $$("#tdWhen button").forEach(function(b){ b.className = b.getAttribute("data-w") === w ? "on" : ""; }); }
+$("#tdAddBtn").addEventListener("click", function(){ tdFormShow(true); });
+$("#tdCancel").addEventListener("click", function(){ tdFormShow(false); });
+$("#tdWhen").addEventListener("click", function(ev){ var w = ev.target.getAttribute("data-w"); if (w != null) tdSetWhen(w); });
+$("#tdForm").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  var text = $("#tdIn").value.replace(/^\s+|\s+$/g, ""); if (!text){ $("#tdIn").focus(); return; }
+  var data = {item:text}, d = new Date();
+  if (tdWhen === "0") data.due_date = ymd(d);
+  else if (tdWhen === "1"){ d.setDate(d.getDate() + 1); data.due_date = ymd(d); }
+  else if (tdWhen === "week"){ d.setDate(d.getDate() + (7 - d.getDay()) % 7); data.due_date = ymd(d); } // this coming Sunday (today if Sunday)
+  send({type:"call_service", domain:"todo", service:"add_item", service_data:data, target:{entity_id:TODO_ENTITY}})
+    .then(function(){ tdFormShow(false); toast("已加到家庭待办：" + text, 3000); if (!todoSubbed) loadTodo(); },
+          function(err){ toast("没能加上：" + err.message, 6000); });
+});
+
 /* ---------- tabs, clock, settings ---------- */
 var current = "home";
 function show(v){
@@ -1575,7 +1809,7 @@ function show(v){
 }
 $("#tabs").addEventListener("click", function(ev){ var v = ev.target.getAttribute("data-v"); if (v) show(v); });
 function renderAll(){ renderTiles(); if (current === "cams") renderCams(); }
-function tick(){ var n = new Date(); $("#clock").textContent = hm(n); $("#date").textContent = longDate(n); if (current === "photos") tickPhotoClock(); }
+function tick(){ var n = new Date(); $("#clock").textContent = hm(n); $("#date").textContent = longDate(n); if (current === "photos"){ tickPhotoClock(); if (todoOn) tickTodoClock(); } }
 tick(); setInterval(tick, 10000);
 function openSettings(){
   $("#sUrl").value = cfg.url || ""; $("#sToken").value = cfg.token || "";
@@ -1624,6 +1858,7 @@ function checkForUpdate(){
 setTimeout(checkForUpdate, 5000); setInterval(checkForUpdate, 30 * 60000);
 
 var startView = getParam("view") || store("liteView", "home");
+setTodoPanel(todoOn);
 start();
 if (startView !== "home" && document.getElementById("view-" + startView)) show(startView);
 })();
