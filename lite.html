@@ -357,7 +357,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.27-2";
+var APP_VERSION = "2026.12.27-3";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -1708,7 +1708,7 @@ var tdWhen = "";
 function ymd(d){ return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
 function tdFormShow(on){
   var f = $("#tdForm"); f.className = "td-form" + (on ? " on" : "");
-  if (on){ $("#tdIn").value = ""; tdSetWhen(""); clearTimeout(photoTimer); setTimeout(function(){ $("#tdIn").focus(); }, 50); }
+  if (on){ $("#tdIn").value = ""; tdSetWhen(""); clearTimeout(photoTimer); try{ $("#tdIn").focus(); }catch(e){} } // focus inside the tap itself, or iOS won't raise the keyboard
   else { try{ $("#tdIn").blur(); }catch(e){} if (current === "photos" && playing) schedule(); }
 }
 function tdSetWhen(w){ tdWhen = w; $$("#tdWhen button").forEach(function(b){ b.className = b.getAttribute("data-w") === w ? "on" : ""; }); }
