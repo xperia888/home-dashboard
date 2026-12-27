@@ -152,6 +152,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 .td-it small{display:block;font-size:12px;color:#8b94a3}
 .td-it.late{border-color:#7f1d1d}.td-it.late small{color:#f87171}
 .td-it.done{opacity:.55;text-decoration:line-through}.td-it.done i{background:#22c55e;border-color:#22c55e}
+.td-it.past{opacity:.5;text-decoration:line-through}.td-it.past i{background:#22c55e;border-color:#22c55e}
 .td-it.done:after{content:"再点一下撤销";position:absolute;right:10px;top:9px;font-size:11px;color:#8b94a3;text-decoration:none}
 .td-empty{color:#8b94a3;font-size:15px;padding:10px 2px}
 .td-addbtn{-webkit-flex:none;flex:none;display:block;width:100%;margin:2px 0 4px;height:44px;border-radius:12px;border:1px dashed #4b5563;background:#171b21;color:#e8ebf0;font-size:16px;font-weight:600}
@@ -361,7 +362,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.27-5";
+var APP_VERSION = "2026.12.27-6";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -1663,9 +1664,10 @@ setInterval(function(){ if (connected && !todoSubbed) loadTodo(); }, 5 * 60000);
 function renderTodo(){
   if (!todoOn) return;
   var t0 = new Date(); t0.setHours(0, 0, 0, 0);
-  var groups = {late:[], today:[], week:[], two:[], any:[]}, hiddenLater = 0, i, it, d, days;
+  var groups = {late:[], today:[], week:[], two:[], any:[], past:[]}, hiddenLater = 0, i, it, d, days;
   for (i = 0; i < todoItems.length; i++){
-    it = todoItems[i]; if (it.status === "completed" && !todoPend[it.uid]) continue;
+    it = todoItems[i];
+    if (it.status === "completed" && !todoPend[it.uid]){ groups.past.push(it); continue; }
     d = dueDate(it.due);
     if (!d){ groups.any.push(it); continue; }
     days = Math.round((d - t0) / 86400000); it._days = days; it._d = d;
@@ -1691,6 +1693,16 @@ function renderTodo(){
   sec("已过期", groups.late, "late"); sec("今天", groups.today); sec("本周", groups.week); sec("两周内", groups.two); sec("随时", groups.any);
   if (!shown) html = '<div class="td-empty">没有待办事项 🎉</div>';
   if (hiddenLater) html += '<div class="td-more">两周以后还有 ' + hiddenLater + " 项</div>";
+  // Done in the last 7 days: greyed out at the bottom (scroll down). Older ones move to 家庭待办 历史 each night.
+  if (groups.past.length){
+    groups.past.sort(function(a, b){ return (b.completed || "") < (a.completed || "") ? -1 : 1; });
+    html += '<h3>最近完成（7 天内，点一下可恢复）</h3>';
+    for (var q = 0; q < groups.past.length; q++){
+      var y = groups.past[q], cd = y.completed ? new Date(y.completed) : null;
+      html += '<div class="td-w' + (y.uid === todoOpen ? " open" : "") + '" data-uid="' + esc(y.uid) + '" data-past="1"><button type="button" class="td-del" data-del="1">删除</button>' +
+        '<div class="td-it past"><i></i>' + esc(y.summary) + (cd && !isNaN(cd) ? "<small>" + (cd.getMonth() + 1) + "/" + cd.getDate() + " 完成</small>" : "") + "</div></div>";
+    }
+  }
   $("#tdList").innerHTML = html;
 }
 /* Tap marks an item done; it stays (struck through) for 5 seconds so a second tap can undo it. */
@@ -1702,6 +1714,12 @@ $("#tdList").addEventListener("click", function(ev){
   var uid = t.getAttribute("data-uid");
   if (ev.target.getAttribute && ev.target.getAttribute("data-del")){ todoDelete(uid); return; }
   if (todoOpen){ todoOpen = ""; renderTodo(); return; } // a tap while a 删除 is showing just closes it
+  if (t.getAttribute("data-past")){ // restore a recently completed item
+    send({type:"call_service", domain:"todo", service:"update_item", service_data:{item:uid, status:"needs_action"}, target:{entity_id:TODO_ENTITY}})
+      .then(function(){ for (var k = 0; k < todoItems.length; k++) if (todoItems[k].uid === uid) todoItems[k].status = "needs_action"; renderTodo(); },
+            function(err){ toast("没能恢复：" + err.message); });
+    return;
+  }
   if (todoPend[uid]){ clearTimeout(todoPend[uid]); delete todoPend[uid]; renderTodo(); return; }
   todoPend[uid] = setTimeout(function(){
     send({type:"call_service", domain:"todo", service:"update_item", service_data:{item:uid, status:"completed"}, target:{entity_id:TODO_ENTITY}})
