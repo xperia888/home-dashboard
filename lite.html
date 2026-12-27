@@ -363,7 +363,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.27-7";
+var APP_VERSION = "2026.12.27-8";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -1292,7 +1292,10 @@ function toggleFull(){
   if (pseudo){ pseudoOff(); return; }
   if (fsEl()){ var ex = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen; if (ex) ex.call(document); return; }
   var v = $("#view-photos"), req = v.requestFullscreen || v.webkitRequestFullscreen || v.webkitRequestFullScreen;
-  if (!req){ pseudoOn(); return; }
+  // iPad/iPhone Safari puts its own ✕ over the top-left corner of real full screen (covering the clock), and the
+  // page can't hide it. There, use the page's own full screen instead: from a home-screen icon it fills the screen too.
+  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (!req || ios){ pseudoOn(); return; }
   try{ var r = req.call(v); if (r && r.then) r.then(null, function(){ if (!fsEl()) pseudoOn(); }); }catch(e){ pseudoOn(); return; }
   setTimeout(function(){ if (!fsEl() && !pseudo) pseudoOn(); }, 700);
 }
