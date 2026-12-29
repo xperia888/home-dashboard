@@ -125,6 +125,8 @@ Open **Photos → ⚙ Sources**.
 
 **NAS (through Home Assistant).** In Home Assistant, go to Settings → System → Storage → **Add network storage**, enter your NAS share, and choose usage **Media**. Then in the dashboard press **Browse…**, open the folder with your photos and press **Use this folder**. All subfolders are included (up to 10 levels deep, up to 5,000 photos), skipping NAS system folders such as `@eaDir` and `#recycle`, and only formats browsers can show (JPEG, PNG, WebP, GIF, AVIF, BMP; not HEIC). The slideshow starts as soon as the first photos are found, while the rest of the NAS is still being scanned; the full list is then kept in the browser and refreshed in the background every 12 hours. If no folder is chosen, `media-source://media_source/local/FNOS/photo` is used. Photos you put in Home Assistant's own `/media` folder work the same way.
 
+**When a photo was taken** shows above the clock (📷). It comes from the camera's own date in the JPEG (date and time). If there is none, a date in the file name is used (day only), then the year/month folder (`2015/2015-10`). Photos with none of these show no date.
+
 **Google Photos.** Google only lets apps show photos that you pick, so you choose photos or albums in Google Photos and the dashboard keeps copies in this browser. It needs a free Google OAuth client ID and an https address for the dashboard (Nabu Casa or your own certificate):
 
 1. Go to the Google Cloud console, create a project, and enable the **Google Photos Picker API**.
