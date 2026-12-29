@@ -365,7 +365,7 @@ main{position:relative;-webkit-box-flex:1;-webkit-flex:1;flex:1;min-height:0}
 /* Plain ES5 on purpose: no let/const, arrow functions, template strings, fetch, classes or optional chaining. */
 (function(){
 "use strict";
-var APP_VERSION = "2026.12.29-2";
+var APP_VERSION = "2026.12.29-3";
 
 /* ---------- helpers ---------- */
 function $(s){ return document.querySelector(s); }
@@ -1240,7 +1240,7 @@ function showPhoto(step){
   if (!photos.length || current !== "photos") return;
   photoIdx = (photoIdx + step + photos.length) % photos.length;
   var item = photos[photoIdx], back = front === "A" ? "B" : "A", img = $("#slide" + back), cur = $("#slide" + front);
-  var fail = function(){ failPhoto(item); };
+  var fail = function(err){ failPhoto(item, "Home Assistant: " + (err && err.message || "couldn't open the file")); };
   send({type:"media_source/resolve_media", media_content_id:item.id}).then(function(r){
     var url = /^https?:/.test(r.url) ? r.url : baseUrl() + r.url;
     img.onload = function(){
@@ -1250,13 +1250,32 @@ function showPhoto(step){
       img.className = "slide show" + (fit ? " fit" : ""); cur.className = "slide" + (/\bfit\b/.test(cur.className) ? " fit" : "");
       front = back; showTaken(item, url);
     };
-    img.onerror = fail;
+    img.onerror = function(){ failPhoto(item, "picture didn't load"); probePhoto(url, item); };
     img.src = url;
     schedule();
   }, fail);
 }
-function failPhoto(item){
+/* Why a photo failed, shown under the error message so a screenshot says where the problem is. */
+var lastFail = "";
+function noteFail(item, why){
+  lastFail = (item && item.title ? item.title + ": " : "") + why;
+  var d = $("#phWhy"); if (d) d.textContent = lastFail + " · v" + APP_VERSION + " · " + photos.length + " in list";
+}
+function probePhoto(url, item){
+  // Ask for the first byte only: tells a missing or refused file (HTTP 404/401/403) from one the browser can't show.
+  var r = new XMLHttpRequest();
+  try{ r.open("GET", url, true); r.setRequestHeader("Range", "bytes=0-0"); }catch(e){ return; }
+  r.onload = function(){
+    var size = r.status === 206 ? (r.getResponseHeader("Content-Range") || "").split("/")[1] : r.getResponseHeader("Content-Length");
+    var mb = Number(size) > 1 ? " " + (Number(size) / 1048576).toFixed(1) + " MB" : "";
+    noteFail(item, r.status < 300 ? "file is there (" + (r.getResponseHeader("Content-Type") || "?") + mb + ") but this iPad couldn't show it" : "server said HTTP " + r.status);
+  };
+  r.onerror = function(){ noteFail(item, "couldn't reach " + url.replace(/^(https?:\/\/[^\/]+).*$/, "$1")); };
+  r.send();
+}
+function failPhoto(item, why){
   clearTimeout(photoTimer);
+  noteFail(item, why || "failed");
   // A photo that was moved or deleted on the NAS: take it out of the list so it isn't tried again.
   var i = photos.indexOf(item);
   if (connected && i >= 0){ photos.splice(i, 1); if (i <= photoIdx) photoIdx--; }
@@ -1270,6 +1289,8 @@ function failPhoto(item){
       return;
     }
     $("#phMsg").style.display = "block"; $("#phMsg").textContent = "Photos couldn't be loaded. Trying again soon…";
+    var why = document.createElement("div"); why.id = "phWhy"; why.style.cssText = "font-size:13px;opacity:.75;margin-top:8px;word-break:break-all";
+    $("#phMsg").appendChild(why); noteFail(null, lastFail);
     photoTimer = setTimeout(function(){ startPhotos(); }, 30000); return;
   }
   photoTimer = setTimeout(function(){ showPhoto(1); }, 400);
